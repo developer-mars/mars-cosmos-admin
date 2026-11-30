@@ -7,7 +7,7 @@ export interface Session { name: string; role: string; email: string; can?: stri
 export const currentUser = (): Session | null => {
   try { return JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Session | null } catch { return null }
 }
-/** Whether the signed-in member's role has this permission (see server/src/lib/roles.ts). */
+/** Whether the signed-in member's role has this permission (see src/lib/roles.ts in mars-admin-backend). */
 export const can = (permission: string): boolean => currentUser()?.can?.includes(permission) ?? false
 
 export const signIn = (s: Session): void => {

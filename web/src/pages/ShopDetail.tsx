@@ -11,7 +11,7 @@ interface KeyRow {
   licenceDays: number | null; licenceExpires: string | null; emailed: 'sent' | 'failed' | null
 }
 interface Shop {
-  tenantId: string; name: string; status: ShopStatus; planName: string; expires: string | null
+  shopId: string; name: string; status: ShopStatus; planName: string; expires: string | null
   contactNumber: string; gstin: string | null; description: string | null
   address: { line: string; city: string; state: string; pincode: string }; mode: string; counters: number; createdAt: string | null
   owner: { fullName: string; mobile: string; email: string } | null
@@ -44,7 +44,7 @@ export function ShopDetail() {
   const current = shop.keys.find((k) => k.status === 'Waiting') ?? shop.keys.find((k) => k.status === 'Activated') ?? shop.keys[0]
   const act = async (path: string, done: (s: Shop & { emailed?: boolean }) => string) => {
     setBusy(true)
-    try { const s = await post<Shop & { emailed?: boolean }>(`/v1/admin/shops/${encodeURIComponent(shop.tenantId)}${path}`, {}); setShop(s); toast(done(s)) }
+    try { const s = await post<Shop & { emailed?: boolean }>(`/v1/admin/shops/${encodeURIComponent(shop.shopId)}${path}`, {}); setShop(s); toast(done(s)) }
     catch (e) { toast(e instanceof Error ? e.message : 'Could not do that.') } finally { setBusy(false); setConfirmNew(false) }
   }
   const a = shop.address
@@ -109,7 +109,7 @@ export function ShopDetail() {
             <tr><th>Contact</th><td className="mono">{phone(shop.contactNumber)}</td></tr>
             <tr><th>Address</th><td>{a.line}, {a.city}, {a.state} {a.pincode}</td></tr>
             <tr><th>GST</th><td className="mono">{shop.gstin ?? '—'}</td></tr>
-            <tr><th>Backup</th><td>{shop.mode === 'local' ? 'Local-only' : 'Cloud backup'} · {shop.counters} {shop.counters === 1 ? 'counter' : 'counters'}</td></tr>
+            <tr><th>Backup</th><td>{shop.mode === 'local' ? 'Offline (this PC only)' : 'Online (cloud backup)'} · {shop.counters} {shop.counters === 1 ? 'counter' : 'counters'}</td></tr>
             <tr><th>Onboarded</th><td>{day(shop.createdAt)}</td></tr>
           </tbody></table></div>
         </div>

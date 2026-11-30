@@ -7,7 +7,7 @@ import { ago, dOnly, type Tone } from '../store'
 
 type Status = 'Active' | 'Expiring' | 'Expired' | 'Suspended' | 'Waiting'
 interface ShopRow {
-  tenantId: string; name: string; plan: string; planName: string; city: string; owner: string; mobile: string
+  shopId: string; name: string; plan: string; planName: string; city: string; owner: string; mobile: string
   expires: string | null; daysLeft: number | null; pcs: number; lastSeen: string | null; offline: boolean; status: Status; createdAt: string | null
 }
 
@@ -50,7 +50,7 @@ export function Shops() {
           : list.length ? (
             <div className="tw"><table><thead><tr><th>Shop</th><th>Owner</th><th>City</th><th>Plan</th><th className="r">PCs</th><th>Expires</th><th>Last seen</th><th>Status</th></tr></thead><tbody>
               {list.map((s) => (
-                <tr key={s.tenantId} className="click" onClick={() => nav(`/shops/${s.tenantId}`)}>
+                <tr key={s.shopId} className="click" onClick={() => nav(`/shops/${s.shopId}`)}>
                   <td><b>{s.name}</b></td><td>{s.owner}<div className="muted mono">{phone(s.mobile)}</div></td><td>{s.city}</td><td>{s.planName}</td>
                   <td className="r num">{s.pcs}</td>
                   <td>{s.expires ? dOnly(new Date(s.expires).getTime()) : <span className="muted">—</span>}</td>

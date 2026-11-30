@@ -107,7 +107,7 @@ export function Plans() {
 
 type InvoiceStatus = 'Paid' | 'Due' | 'Overdue' | 'Cancelled'
 interface Invoice {
-  id: string; no: string; tenantId: string; shop: string; amount: number; description: string; status: InvoiceStatus
+  id: string; no: string; shopId: string; shop: string; amount: number; description: string; status: InvoiceStatus
   issuedAt: string; dueAt: string; paidAt: string | null; method: string | null; reference: string | null
 }
 interface PaymentsData { invoices: Invoice[]; totals: { outstanding: number; overdue: number; overdueCount: number; collectedThisMonth: number }; methods: string[] }
@@ -124,8 +124,8 @@ export function Payments() {
   const [busy, setBusy] = useState(false)
   const [paying, setPaying] = useState<{ inv: Invoice; method: string; reference: string; paidOn: string } | null>(null)
   const [cancelling, setCancelling] = useState<Invoice | null>(null)
-  const [raising, setRaising] = useState<{ tenantId: string; amount: string; description: string; dueDays: string } | null>(null)
-  const [shops, setShops] = useState<Array<{ tenantId: string; name: string }>>([])
+  const [raising, setRaising] = useState<{ shopId: string; amount: string; description: string; dueDays: string } | null>(null)
+  const [shops, setShops] = useState<Array<{ shopId: string; name: string }>>([])
   useEffect(() => { get<PaymentsData>('/v1/admin/payments').then(setData, (e: Error) => setError(e.message)) }, [])
 
   const run = async (fn: () => Promise<PaymentsData>, done: string, close: () => void) => {
@@ -133,8 +133,8 @@ export function Payments() {
     try { setData(await fn()); toast(done); close() } catch (e) { toast(e instanceof Error ? e.message : 'Could not save.') } finally { setBusy(false) }
   }
   const openRaise = () => {
-    setRaising({ tenantId: '', amount: '', description: '', dueDays: '15' })
-    get<{ shops: Array<{ tenantId: string; name: string }> }>('/v1/admin/shops').then((r) => setShops([...r.shops].sort((a, b) => a.name.localeCompare(b.name))), () => setShops([]))
+    setRaising({ shopId: '', amount: '', description: '', dueDays: '15' })
+    get<{ shops: Array<{ shopId: string; name: string }> }>('/v1/admin/shops').then((r) => setShops([...r.shops].sort((a, b) => a.name.localeCompare(b.name))), () => setShops([]))
   }
 
   const needle = q.trim().toLowerCase()
@@ -202,8 +202,8 @@ export function Payments() {
       {raising && (
         <Modal onClose={() => setRaising(null)}>
           <h2>New invoice</h2>
-          <div className="f"><label htmlFor="ns">Shop</label><select id="ns" value={raising.tenantId} onChange={(e) => setRaising({ ...raising, tenantId: e.target.value })}>
-            <option value="">Choose a shop…</option>{shops.map((s) => <option key={s.tenantId} value={s.tenantId}>{s.name}</option>)}</select></div>
+          <div className="f"><label htmlFor="ns">Shop</label><select id="ns" value={raising.shopId} onChange={(e) => setRaising({ ...raising, shopId: e.target.value })}>
+            <option value="">Choose a shop…</option>{shops.map((s) => <option key={s.shopId} value={s.shopId}>{s.name}</option>)}</select></div>
           <Field label="For" id="nd" hint="For example: Renewal 2027-28, WhatsApp bill add-on, extra counter."><input id="nd" type="text" value={raising.description} onChange={(e) => setRaising({ ...raising, description: e.target.value })} /></Field>
           <div className="row start">
             <Field label="Amount (₹)" id="na"><input id="na" type="text" inputMode="numeric" value={raising.amount} onChange={(e) => setRaising({ ...raising, amount: e.target.value.replace(/\D/g, '') })} /></Field>
@@ -211,10 +211,10 @@ export function Payments() {
           </div>
           <div className="mfoot"><button type="button" className="btn" onClick={() => setRaising(null)}>Cancel</button>
             <button type="button" className="btn p" disabled={busy} onClick={() => {
-              if (!raising.tenantId) return toast('Choose a shop.')
+              if (!raising.shopId) return toast('Choose a shop.')
               if (!raising.description.trim()) return toast('Say what the invoice is for.')
               if (!Number(raising.amount)) return toast('Type the amount.')
-              void run(() => post('/v1/admin/payments', { tenantId: raising.tenantId, amount: Number(raising.amount), description: raising.description.trim(), dueDays: Number(raising.dueDays || 0) }), 'Invoice raised.', () => setRaising(null))
+              void run(() => post('/v1/admin/payments', { shopId: raising.shopId, amount: Number(raising.amount), description: raising.description.trim(), dueDays: Number(raising.dueDays || 0) }), 'Invoice raised.', () => setRaising(null))
             }}>Raise invoice</button></div>
         </Modal>
       )}
