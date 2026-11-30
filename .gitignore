@@ -6,4 +6,3 @@ dist/
 *.pem
 *.log
 .DS_Store
-uploads/
