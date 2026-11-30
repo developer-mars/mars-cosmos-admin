@@ -1,4 +1,4 @@
-/** Calls the admin server (Vite forwards /api to it in development). Errors carry the server's message and per-field messages. */
+/** Calls the admin server at __API_BASE__ (see vite.config.ts). Errors carry the server's message and per-field messages. */
 export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly fields: Record<string, string> = {}) { super(message) }
 }
@@ -9,7 +9,7 @@ export const put = <T>(path: string, body: unknown): Promise<T> => send<T>('PUT'
 async function send<T>(method: 'POST' | 'PUT', path: string, body: unknown): Promise<T> {
   let res: Response
   try {
-    res = await fetch('/api' + path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    res = await fetch(__API_BASE__ + path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
   } catch {
     throw new ApiError('Could not reach the server. Check that it is running.', 0)
   }
@@ -20,7 +20,7 @@ async function send<T>(method: 'POST' | 'PUT', path: string, body: unknown): Pro
 
 export async function get<T>(path: string): Promise<T> {
   let res: Response
-  try { res = await fetch('/api' + path) } catch { throw new ApiError('Could not reach the server. Check that it is running.', 0) }
+  try { res = await fetch(__API_BASE__ + path) } catch { throw new ApiError('Could not reach the server. Check that it is running.', 0) }
   const j = (await res.json().catch(() => ({}))) as { error?: string } & Record<string, unknown>
   if (!res.ok) throw new ApiError(j.error ?? 'The server did not accept this.', res.status)
   return j as T

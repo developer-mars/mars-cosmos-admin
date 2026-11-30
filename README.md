@@ -9,7 +9,7 @@ Design: the earlier 13-page version is in [docs/design/admin-portal-design.html]
 
 ## Run it
 
-Start the backend first (in `E:\Projects\mars-admin-backend`: `npm run dev`, API on port 4100), then here:
+The website uses the deployed backend at **https://sea-turtle-app-z96ci.ondigitalocean.app** (DigitalOcean). The address is `VITE_API_URL` in `web/.env` (copy `web/.env.example`). To use a local backend instead (in `E:\Projects\mars-admin-backend`: `npm run dev`, port 4100), set `VITE_API_URL=http://127.0.0.1:4100` and restart `npm run dev`.
 
 ```
 npm install
@@ -18,7 +18,7 @@ npm run typecheck
 npm run build                 builds web/dist
 ```
 
-In development the browser calls `/api/...` and Vite forwards it to `http://127.0.0.1:4100` (`web/vite.config.ts`), so there is no backend address in the code. In production serve `web/dist` and send `/api/` to the backend on the same address (or set the backend's `CORS_ORIGIN` to this site).
+`web/vite.config.ts` reads `VITE_API_URL`. In development the browser calls `/api/...` and Vite forwards it to the backend, so there are no CORS issues. `npm run build` puts the backend URL into `web/dist`, so the built site calls the backend directly: the backend's `CORS_ORIGIN` must allow the address that serves `web/dist`, and its `WEB_URL` should be that address too.
 
 **Pages** (`web/src/pages/`): sign-in (staff password, roles Admin / Support / Sales), Dashboard, Shops, Shop detail, Onboard a shop (with the Application mode: Online or Offline), Plans & add-ons, Payments, Team, Audit log, and the public owner PIN-reset page. They read and write live data through the backend.
 
