@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { get } from '../api'
 import { can, currentUser } from '../auth'
 import { Chip } from '../components/ui'
-import { ago, dOnly, inr } from '../store'
+import { ago, dOnly, inr } from '../format'
 
 interface DashboardData {
   total: number; active: number; pending: number; suspended: number; expired: number

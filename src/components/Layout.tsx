@@ -25,7 +25,7 @@ function menuFor(allowed: string[]): typeof MENU {
   return out
 }
 
-/** The signed-in shell. Without a (sample) sign-in the visitor is sent to the sign-in page. */
+/** The signed-in shell. Without a session the visitor is sent to the sign-in page. */
 export function Layout() {
   const nav = useNavigate()
   const [user, setUser] = useState<Session | null>(null)

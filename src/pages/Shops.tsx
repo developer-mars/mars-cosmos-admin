@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { get } from '../api'
 import { can } from '../auth'
 import { Chip, Tabs } from '../components/ui'
-import { ago, dOnly, type Tone } from '../store'
+import { ago, dOnly, type Tone } from '../format'
 
 type Status = 'Active' | 'Expiring' | 'Expired' | 'Suspended' | 'Waiting'
 interface ShopRow {

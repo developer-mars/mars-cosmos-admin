@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react'
 import { get, post, put } from '../api'
-import { Link } from 'react-router-dom'
 import { can, currentUser } from '../auth'
-import { Chip, Field, Modal, PasswordInput, SampleNote, Tabs, toast } from '../components/ui'
-import { ADDONS, addAudit, addonName, ago, dOnly, dt, inr, PLANS, uid, update, useStore, type State, type Tone } from '../store'
+import { Chip, Field, Modal, PasswordInput, Tabs, toast } from '../components/ui'
+import { ADDONS, addonName } from '../addons'
+import { ago, dOnly, dt, inr, type Tone } from '../format'
 
 interface PlanRow { key: string; name: string; yearPrice: number; counters: number; includes: string[] }
 
 export function Plans() {
-  const { shops } = useStore()
   const isAdmin = can('plans.edit')
   const [plans, setPlans] = useState<PlanRow[] | null>(null)
   const [counts, setCounts] = useState<Record<string, number>>({})
@@ -96,8 +95,8 @@ export function Plans() {
         <p className="muted" style={{ margin: 0 }}>Prices are kept in the database. The dashboard’s yearly plan value uses them.{isAdmin ? '' : ' Only an Admin can change them.'}</p>
       </div>
       <div className="panel"><h2>Add-ons</h2>
-        <div className="tw"><table><thead><tr><th>Add-on</th><th>What it does</th><th className="r">Price / month</th><th>Internet</th><th className="r">Shops using</th></tr></thead><tbody>
-          {ADDONS.map((a) => <tr key={a.k}><td><b>{a.n}</b></td><td>{a.d}</td><td className="r num">{a.price ? inr(a.price) : 'Free'}</td><td>{a.net ? 'Needed' : 'Not needed'}</td><td className="r num">{shops.filter((s) => s.addons.includes(a.k)).length}</td></tr>)}
+        <div className="tw"><table><thead><tr><th>Add-on</th><th>What it does</th><th className="r">Price / month</th><th>Internet</th></tr></thead><tbody>
+          {ADDONS.map((a) => <tr key={a.k}><td><b>{a.n}</b></td><td>{a.d}</td><td className="r num">{a.price ? inr(a.price) : 'Free'}</td><td>{a.net ? 'Needed' : 'Not needed'}</td></tr>)}
         </tbody></table></div>
         <p className="sample">Example prices. The final prices are set by the Admin; WhatsApp add-ons include Meta’s per-message cost.</p>
       </div>

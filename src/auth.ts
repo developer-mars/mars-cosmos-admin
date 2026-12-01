@@ -1,4 +1,4 @@
-/** Sample sign-in state, kept for the browser tab only. Replaced by a server session (httpOnly cookie) when /v1/admin/login is built. */
+/** The signed-in member as /v1/admin/me last returned it, kept for this browser tab so pages can show the name and role. The server's httpOnly session cookie is what actually signs them in. */
 const KEY = 'mars-admin-user'
 
 /** `can`: what this member's role may use, as the server sends it (the server checks again on every request). */

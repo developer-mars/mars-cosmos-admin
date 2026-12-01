@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError, get, post } from '../api'
 import { Chip, copyText, Field, PasswordInput } from '../components/ui'
-import { inr, PLANS } from '../store'
+import { inr } from '../format'
 
 const MOBILE_RE = /^[6-9]\d{9}$/
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
@@ -58,7 +58,7 @@ const BLANK = { name: '', mobile: '', email: '', password: '', shop: '', contact
 export function Onboard() {
   const [f, setF] = useState(BLANK)
   // plans and prices from the database; no price is shown until they arrive (a built-in price could be out of date)
-  const [plans, setPlans] = useState<Array<{ key: string; name: string; yearPrice?: number }>>(PLANS.map((p) => ({ key: p.k, name: p.n })))
+  const [plans, setPlans] = useState<Array<{ key: string; name: string; yearPrice?: number }>>([{ key: 'basic', name: 'Basic' }, { key: 'smart', name: 'Smart' }, { key: 'pro', name: 'Pro' }])
   useEffect(() => { get<{ plans: Array<{ key: string; name: string; yearPrice: number }> }>('/v1/admin/plans').then((r) => setPlans(r.plans), () => undefined) }, [])
   const [ev, setEv] = useState<Verify>('idle')
   const [created, setCreated] = useState<{ key: string; whatsapp: { status: 'sent' | 'failed'; error?: string }; mobile: string; shop: string } | null>(null)

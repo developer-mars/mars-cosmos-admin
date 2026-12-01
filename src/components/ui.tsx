@@ -1,8 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
-import type { Tone } from '../store'
+import type { Tone } from '../format'
 
 export const Chip = ({ tone, children }: { tone: Tone; children: ReactNode }) => <span className={`chip ${tone}`}>{children}</span>
-export const SampleNote = () => <p className="sample">Sample data for the prototype.</p>
 
 export function Field({ label, id, hint, error, children }: { label: string; id: string; hint?: string; error?: string; children: ReactNode }) {
   return (

@@ -2,11 +2,11 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
 
 // In development the browser calls /api/... and Vite forwards it to the backend (no CORS fuss).
-// A production build calls the backend directly, so its CORS_ORIGIN must allow the site serving web/dist.
+// A production build calls the backend directly, so its CORS_ORIGIN must allow the site serving dist/.
 export default defineConfig(({ command, mode }) => {
-  // The admin backend address, from VITE_API_URL in web/.env (or the environment).
+  // The admin backend address, from VITE_API_URL in .env (or the environment).
   const url = loadEnv(mode, '.', 'VITE_').VITE_API_URL
-  if (!url) throw new Error('VITE_API_URL is not set. Copy web/.env.example to web/.env and set the backend address.')
+  if (!url) throw new Error('VITE_API_URL is not set. Copy .env.example to .env and set the backend address.')
   const backend = url.replace(/\/+$/, '')
   return {
     plugins: [react()],
