@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, post } from '../api'
 import { signIn, type Session } from '../auth'
 import { Brand, PasswordInput } from '../components/ui'
@@ -30,6 +30,7 @@ export function Login() {
         <p className="muted" style={{ margin: 0 }}>For the MARS Technolabs team only. Shop owners use the Mars Cosmos app.</p>
         <div className="f"><label htmlFor="em">Email</label><input id="em" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
         <div className="f"><label htmlFor="pw">Password</label><PasswordInput id="pw" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></div>
+        <div style={{ textAlign: 'right', marginTop: -6 }}><Link to="/forgot-password">Forgot password?</Link></div>
         {error && <div className="err" role="alert">{error}</div>}
         <button className="btn p" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>

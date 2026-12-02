@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError, get, post } from '../api'
 import { signIn, signOut, type Session } from '../auth'
-import { ACCENTS, LOOKS, setAppearance, useAppearance } from '../theme'
+import { useAppearance } from '../theme'
 import { Brand, Toast } from './ui'
 
 /** Shown instead of a page the signed-in role may not use. */
@@ -17,21 +17,22 @@ const ICONS: Record<string, ReactNode> = {
   plans: <><path d="M3 12V4h8l10 10-8 8z" /><circle cx="7.5" cy="8.5" r="1.2" /></>,
   payments: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></>,
   team: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.3 2.4 3.6 5.2" /></>,
-  audit: <><path d="M5 4h14v16H5z" /><path d="M9 9h6M9 13h6M9 17h3" /></>
+  audit: <><path d="M5 4h14v16H5z" /><path d="M9 9h6M9 13h6M9 17h3" /></>,
+  settings: <><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1" /></>
 }
 const Icon = ({ k }: { k: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONS[k]}</svg>
 
 // [path, label, permission needed, short label for the narrow rail, icon]
 const MENU: Array<[string, string, string, string, string] | 'hr'> = [
   ['/', 'Dashboard', 'dashboard', 'Dashboard', 'dashboard'], ['/shops', 'Shops', 'shops', 'Shops', 'shops'], ['/onboard', 'Onboard a shop', 'onboard', 'Onboard', 'onboard'], ['/plans', 'Plans & add-ons', 'plans', 'Plans', 'plans'], 'hr',
-  ['/payments', 'Payments', 'payments', 'Payments', 'payments'], 'hr', ['/team', 'Team', 'team', 'Team', 'team'], ['/audit', 'Audit log', 'audit', 'Audit', 'audit']
+  ['/payments', 'Payments', 'payments', 'Payments', 'payments'], 'hr', ['/team', 'Team', 'team', 'Team', 'team'], ['/audit', 'Audit log', 'audit', 'Audit', 'audit'], 'hr', ['/settings', 'Settings', '', 'Settings', 'settings']
 ]
 
 /** The menu for this member: items their role cannot use are left out, and so are dividers that would end up empty or doubled. */
 function menuFor(allowed: string[]): typeof MENU {
   const out: typeof MENU = []
   for (const m of MENU) {
-    if (m !== 'hr') { if (allowed.includes(m[2])) out.push(m) } else if (out.length && out[out.length - 1] !== 'hr') out.push(m)
+    if (m !== 'hr') { if (m[2] === '' || allowed.includes(m[2])) out.push(m) } else if (out.length && out[out.length - 1] !== 'hr') out.push(m)
   }
   if (out[out.length - 1] === 'hr') out.pop()
   return out
@@ -39,11 +40,10 @@ function menuFor(allowed: string[]): typeof MENU {
 
 const initials = (name: string): string => name.split(' ').filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?'
 
-/** Name badge with a menu: the portal's look (Minimal Pills / Deep Blue Pro), accent colour, Liquid Glass, and Sign out. */
+/** Name badge with a small menu: Appearance and Change password (both on the Settings page) and Sign out. */
 function ProfileMenu({ user, onSignOut }: { user: Session; onSignOut: () => void }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
-  const a = useAppearance()
   useEffect(() => {
     if (!open) return
     const down = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
@@ -51,44 +51,18 @@ function ProfileMenu({ user, onSignOut }: { user: Session; onSignOut: () => void
     document.addEventListener('mousedown', down); document.addEventListener('keydown', key)
     return () => { document.removeEventListener('mousedown', down); document.removeEventListener('keydown', key) }
   }, [open])
-  const at = (e: React.MouseEvent) => ({ x: e.clientX, y: e.clientY })
-  const current = a.accent ?? (a.look === 'pill' ? 'orange' : 'blue')
   return (
     <div className="prof" ref={box}>
-      <button type="button" className="profbtn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="profbtn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span className="av2">{initials(user.name)}</span>
         <span className="pn"><b>{user.name}</b><small>{user.role}</small></span><span className="muted" aria-hidden="true">⌄</span>
       </button>
       {open && (
-        <div className="menu" role="dialog" aria-label="Appearance and account">
-          <div className="mh">Look</div>
-          <div className="looks">
-            {LOOKS.map(([k, name, desc]) => (
-              <button key={k} type="button" className={'lk' + (a.look === k ? ' on' : '')} aria-pressed={a.look === k} onClick={(e) => setAppearance({ look: k }, at(e))}>
-                <b>{name}</b><small>{desc}</small>
-              </button>
-            ))}
-          </div>
-          <div className="mh">Accent colour</div>
-          <div className="swatches">
-            {ACCENTS.map(([k, name, hex]) => (
-              <button key={k} type="button" className={'swc' + (current === k ? ' on' : '')} aria-label={name} aria-pressed={current === k} title={name} onClick={(e) => setAppearance({ accent: k }, at(e))}>
-                <i style={{ background: hex }} />
-              </button>
-            ))}
-          </div>
-          {a.look === 'pill' && (
-            <div className="mrow"><span>Selected menu colour</span>
-              <div className="seg">
-                <button type="button" className={a.hl === 'accent' ? 'on' : ''} onClick={() => setAppearance({ hl: 'accent' })}>Accent</button>
-                <button type="button" className={a.hl === 'black' ? 'on' : ''} onClick={() => setAppearance({ hl: 'black' })}>Black</button>
-              </div>
-            </div>
-          )}
-          <div className="mrow"><span>Liquid Glass <small className="muted">frosted look</small></span>
-            <label className="switch"><input type="checkbox" checked={a.glass} aria-label="Liquid Glass" onChange={(e) => setAppearance({ glass: e.target.checked }, { x: innerWidth - 120, y: 60 })} /><span /></label>
-          </div>
-          <button type="button" className="btn wide" onClick={onSignOut}>Sign out</button>
+        <div className="menu" role="menu" aria-label="Account">
+          <div className="mid"><b>{user.name}</b><small>{user.email}</small><small>{user.role}</small></div>
+          <Link className="mi" role="menuitem" to="/settings" onClick={() => setOpen(false)}>Appearance</Link>
+          <Link className="mi" role="menuitem" to="/settings?tab=password" onClick={() => setOpen(false)}>Change password</Link>
+          <button type="button" className="mi" role="menuitem" onClick={onSignOut}>Sign out</button>
         </div>
       )}
     </div>

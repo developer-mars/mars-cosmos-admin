@@ -9,6 +9,8 @@ export interface Appearance {
   /** Minimal Pills only: colour of the selected menu item and main buttons. */
   hl: 'accent' | 'black'
   glass: boolean
+  /** Reduce animations: no fades, sliding highlights or glass background movement (also on when the system asks for reduced motion). */
+  reduce: boolean
 }
 
 export const LOOKS: Array<[Look, string, string]> = [
@@ -21,7 +23,7 @@ export const ACCENTS: Array<[string, string, string]> = [
 ]
 
 const KEY = 'mars-admin-look'
-const DEFAULT: Appearance = { look: 'pill', accent: null, hl: 'accent', glass: false }
+const DEFAULT: Appearance = { look: 'pill', accent: null, hl: 'accent', glass: false, reduce: false }
 
 function load(): Appearance {
   try {
@@ -31,7 +33,8 @@ function load(): Appearance {
       look: j.look === 'blue' ? 'blue' : 'pill',
       accent: ACCENTS.some((a) => a[0] === j.accent) ? (j.accent as string) : null,
       hl: j.hl === 'black' ? 'black' : 'accent',
-      glass: j.glass === true
+      glass: j.glass === true,
+      reduce: j.reduce === true
     }
   } catch { return DEFAULT }
 }
@@ -50,6 +53,7 @@ function paint(a: Appearance): void {
   const d = document.documentElement, hex = accentHex(a), n = parseInt(hex.slice(1), 16)
   const rgb = `${n >> 16},${(n >> 8) & 255},${n & 255}`
   d.dataset.theme = a.look; d.dataset.hl = a.hl; d.dataset.glass = a.glass ? 'on' : 'off'
+  d.classList.toggle('noanim', a.reduce)
   const set = (k: string, v: string): void => d.style.setProperty(k, v)
   set('--accent', hex); set('--accent-soft', shade(hex, 0.86)); set('--accent-tint', shade(hex, 0.62)); set('--accent-ink', shade(hex, -0.12))
   set('--hero', `linear-gradient(150deg,${shade(hex, 0.1)},${hex} 55%,${shade(hex, -0.12)})`)
@@ -78,7 +82,7 @@ export function setAppearance(patch: Partial<Appearance>, from?: { x: number; y:
     listeners.forEach((l) => l())
   }
   const doc = document as ViewTransitionDoc
-  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const calm = next.reduce || window.matchMedia('(prefers-reduced-motion: reduce)').matches
   if (!doc.startViewTransition || calm) return apply()
   const x = from?.x ?? innerWidth / 2, y = from?.y ?? innerHeight / 2
   doc.startViewTransition(apply).ready.then(() => {

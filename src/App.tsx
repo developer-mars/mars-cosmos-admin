@@ -4,9 +4,12 @@ import { can } from './auth'
 import { Layout, NoAccess } from './components/Layout'
 import { Audit, Payments, Plans, Team } from './pages/Lists'
 import { Dashboard } from './pages/Dashboard'
+import { ForgotPassword } from './pages/ForgotPassword'
 import { Login } from './pages/Login'
 import { Onboard } from './pages/Onboard'
+import { ResetPassword } from './pages/ResetPassword'
 import { ResetPin } from './pages/ResetPin'
+import { Settings } from './pages/Settings'
 import { ShopDetail } from './pages/ShopDetail'
 import { Shops } from './pages/Shops'
 
@@ -17,6 +20,8 @@ export function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/reset-pin" element={<ResetPin />} />
       <Route element={<Layout />}>
         <Route index element={<Need p="dashboard"><Dashboard /></Need>} />
@@ -27,6 +32,7 @@ export function App() {
         <Route path="payments" element={<Need p="payments"><Payments /></Need>} />
         <Route path="team" element={<Need p="team"><Team /></Need>} />
         <Route path="audit" element={<Need p="audit"><Audit /></Need>} />
+        <Route path="settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
