@@ -65,7 +65,7 @@ export function ShopDetail() {
               <Chip tone={KEY_TONE[current.status]}>{KEY_LABEL[current.status]}</Chip>
             </div>
             <p className="muted" style={{ margin: 0 }}>
-              {current.status === 'Waiting' && <>The owner enters this key and the mobile number {shop.owner ? <b>{phone(shop.owner.mobile)}</b> : 'on file'} in the MARS POS app. Usable until {day(current.expiresAt)}.{' '}
+              {current.status === 'Waiting' && <>The owner enters this key and the mobile number {shop.owner ? <b>{phone(shop.owner.mobile)}</b> : 'on file'} in the Mars Cosmos app. Usable until {day(current.expiresAt)}.{' '}
                 {current.emailed === 'sent' ? `Emailed to ${shop.owner?.email ?? 'the owner'}.` : current.emailed === 'failed' ? 'The email to the owner failed: send it again or give the key yourself.' : ''}</>}
               {current.status === 'Activated' && <>Activated {day(current.activatedAt)} on PC <span className="mono">{short(current.machineId ?? '')}</span>{current.licenceExpires ? `. Licence until ${day(current.licenceExpires)}.` : '.'}</>}
               {current.status === 'Expired' && <>This key was not used in time. Issue a new key for the owner.</>}

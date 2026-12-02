@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ApiError, get, post } from '../api'
-import { PasswordInput } from '../components/ui'
+import { Brand, PasswordInput } from '../components/ui'
 
 const EASY = new Set(['0000', '1111', '2222', '3333', '4444', '5555', '6666', '7777', '8888', '9999', '1234', '4321', '0123', '1212'])
 
@@ -51,7 +51,7 @@ export function ResetPin() {
   return (
     <div className="login">
       <div className="lcard">
-        <div className="logo" style={{ fontSize: 18 }}><i />MARS Cosmos</div>
+        <Brand big />
         {view === 'checking' && <p className="muted" role="status">Checking your link…</p>}
         {view === 'form' && (
           <form className="stackv" onSubmit={(e) => { e.preventDefault(); void save() }}>

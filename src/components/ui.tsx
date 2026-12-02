@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { Tone } from '../format'
+import logo from '../assets/logo.svg'
 
 export const Chip = ({ tone, children }: { tone: Tone; children: ReactNode }) => <span className={`chip ${tone}`}>{children}</span>
 
@@ -59,3 +60,8 @@ export function PasswordInput({ style, ...props }: Omit<React.InputHTMLAttribute
     </div>
   )
 }
+
+/** The Mars Cosmos logo and name, as in the desktop app. `sub` adds a small line under the name. */
+export const Brand = ({ sub, big }: { sub?: string; big?: boolean }) => (
+  <div className={'logo' + (big ? ' big' : '')}><img src={logo} alt="" /><span>Mars Cosmos{sub && <small>{sub}</small>}</span></div>
+)

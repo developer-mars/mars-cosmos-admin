@@ -1,4 +1,4 @@
-# MARS Admin Portal
+# Mars Cosmos Admin Portal
 
 The MARS admin **website** for **Mars Cosmos** (React + Vite): MARS staff sign in, onboard shops, send activation keys, and look after licences, devices, plans, payments, the team and the audit log.
 
@@ -19,6 +19,8 @@ npm run build                 builds dist/
 ```
 
 `vite.config.ts` reads `VITE_API_URL`. In development the browser calls `/api/...` and Vite forwards it to the backend, so there are no CORS issues. `npm run build` puts the backend URL into `dist/`, so the built site calls the backend directly: the backend's `CORS_ORIGIN` must allow the address that serves `dist/`, and its `WEB_URL` should be that address too.
+
+**Look:** the design comes from the MARS POS prototype. Click your name (top right) to switch between *Minimal Pills* and *Deep Blue Pro*, pick an accent colour, or turn on *Liquid Glass*. The choice is saved in that browser (`src/theme.ts`; styles in `src/styles.css`).
 
 **Pages** (`src/pages/`): sign-in (staff password, roles Admin / Support / Sales), Dashboard, Shops, Shop detail, Onboard a shop (with the Application mode: Online or Offline), Plans & add-ons, Payments, Team, Audit log, and the public owner PIN-reset page. They read and write live data through the backend.
 

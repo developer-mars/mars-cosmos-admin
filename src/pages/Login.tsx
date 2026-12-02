@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ApiError, post } from '../api'
 import { signIn, type Session } from '../auth'
-import { PasswordInput } from "../components/ui"
+import { Brand, PasswordInput } from '../components/ui'
 
 /** Staff sign-in against admin_users. The server sets the session cookie; the two-step code comes later. */
 export function Login() {
@@ -25,9 +25,9 @@ export function Login() {
   return (
     <div className="login">
       <form className="lcard" onSubmit={(e) => { e.preventDefault(); void submit() }}>
-        <div className="logo" style={{ fontSize: 18 }}><i />MARS Admin</div>
+        <Brand sub="Admin portal" big />
         <h1>Sign in</h1>
-        <p className="muted" style={{ margin: 0 }}>For the MARS Technolabs team only. Shop owners use the MARS POS app.</p>
+        <p className="muted" style={{ margin: 0 }}>For the MARS Technolabs team only. Shop owners use the Mars Cosmos app.</p>
         <div className="f"><label htmlFor="em">Email</label><input id="em" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
         <div className="f"><label htmlFor="pw">Password</label><PasswordInput id="pw" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></div>
         {error && <div className="err" role="alert">{error}</div>}

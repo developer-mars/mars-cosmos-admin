@@ -28,7 +28,7 @@ export function Dashboard() {
   return (
     <>
       <div className="head">
-        <div><h1>Good day, {user.name.split(' ')[0]}</h1><div className="muted">{data ? `${data.total} ${data.total === 1 ? 'shop' : 'shops'} on MARS POS` : 'Loading…'}</div></div>
+        <div><h1>Good day, {user.name.split(' ')[0]}</h1><div className="muted">{data ? `${data.total} ${data.total === 1 ? 'shop' : 'shops'} on Mars Cosmos` : 'Loading…'}</div></div>
         {can('onboard') && <Link className="btn p" to="/onboard">+ Onboard a shop</Link>}
       </div>
       {error && <div className="empty" role="alert">Could not load the dashboard: {error}</div>}
@@ -38,7 +38,7 @@ export function Dashboard() {
         <div className="kpi"><b style={{ color: 'var(--warn)' }}>{n(data?.renewSoon.length)}</b><span>Expiring in 30 days</span></div>
         <div className="kpi"><b style={{ color: 'var(--bad)' }}>{n(data?.offline.length)}</b><span>Not online for 7+ days</span></div>
         <div className="kpi"><b style={{ color: 'var(--bad)' }}>{data ? data.expired + data.suspended : '…'}</b><span>Expired or suspended</span></div>
-        <div className="kpi"><b>{data ? inr(data.yearValue) : '…'}</b><span>Yearly plan value (active shops)</span></div>
+        <div className="kpi"><b>{data ? inr(data.yearValue) : '…'}</b><span title="Active shops only">Yearly plan value</span></div>
       </div>
       <div className="cols">
         <div className="panel"><h2>Renew soon</h2>
