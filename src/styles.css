@@ -150,8 +150,6 @@ tr.click { cursor: pointer; }
 .code { max-width: 200px; letter-spacing: .3em; }
 .chk { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0; }
 .chk label { display: flex; flex: 1; gap: 8px; align-items: center; padding: 3px 0; cursor: pointer; }
-.x { border: 0; background: none; color: var(--muted); cursor: pointer; width: 28px; height: 28px; border-radius: 50%; font-size: 13px; line-height: 1; flex: none; transition: background .15s, color .15s; }
-.x:hover, .x:focus-visible { background: #FCE4E4; color: #C0343A; }
 .qa { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; } .checks .yes { color: var(--good); font-weight: 700; }
 
