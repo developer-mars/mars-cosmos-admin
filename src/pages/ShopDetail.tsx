@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError, get, post } from '../api'
 import { Chip, copyText, Modal, toast } from '../components/ui'
+import { ResumeDialog, SuspendDialog } from '../components/SuspendDialogs'
 import { ago, dOnly, dt, type Tone } from '../format'
 
 type ShopStatus = 'Active' | 'Expiring' | 'Expired' | 'Suspended' | 'Waiting'
@@ -15,7 +16,7 @@ interface Shop {
   contactNumber: string; gstin: string | null; description: string | null
   address: { line: string; city: string; state: string; pincode: string }; mode: string; counters: number; createdAt: string | null
   owner: { fullName: string; mobile: string; email: string } | null
-  canManageKeys: boolean; keys: KeyRow[]
+  canManageKeys: boolean; canSuspend: boolean; suspension: { reason: string | null; by: string | null; at: string | null } | null; keys: KeyRow[]
   devices: Array<{ machineId: string; activatedAt: string; lastCheckAt: string | null; released: boolean }>
 }
 
@@ -33,6 +34,8 @@ export function ShopDetail() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirmNew, setConfirmNew] = useState(false)
+  const [suspending, setSuspending] = useState(false)
+  const [resuming, setResuming] = useState(false)
   useEffect(() => {
     get<Shop>(`/v1/admin/shops/${encodeURIComponent(id ?? '')}`).then(setShop, (e: Error) => setError(e instanceof ApiError && e.status === 404 ? 'not found' : e.message))
   }, [id])
@@ -54,7 +57,19 @@ export function ShopDetail() {
       <div className="head">
         <div><div className="muted"><Link to="/shops">Shops</Link> /</div><h1>{shop.name}</h1>
           <div className="row mid"><Chip tone={SHOP_TONE[shop.status]}>{SHOP_LABEL[shop.status]}</Chip><span className="muted">{shop.planName} plan{shop.expires ? ` · licence until ${day(shop.expires)}` : ''}</span></div></div>
+        {shop.canSuspend && (shop.status === 'Suspended'
+          ? <button type="button" className="btn p" disabled={busy} onClick={() => setResuming(true)}>Switch shop on</button>
+          : <button type="button" className="btn danger" disabled={busy} onClick={() => setSuspending(true)}>Suspend shop</button>)}
       </div>
+
+      {shop.suspension && (
+        <div className="notice" role="status">
+          <b>This shop is suspended.</b>{' '}
+          {shop.suspension.reason && <>Reason: {shop.suspension.reason}. </>}
+          {shop.suspension.by && <>Suspended by {shop.suspension.by}{shop.suspension.at ? ` on ${day(shop.suspension.at)}` : ''}. </>}
+          The owner cannot activate a PC, check the licence, use cloud backup or reset the PIN until it is switched on again. A PC that is already running keeps working until its current licence period ends.
+        </div>
+      )}
 
       <div className="panel">
         <h2>Activation key</h2>
@@ -123,6 +138,9 @@ export function ShopDetail() {
           </tbody></table></div>
         ) : <div className="empty">No PC has been activated yet.</div>}
       </div>
+
+      {suspending && <SuspendDialog<Shop> shop={shop} onClose={() => setSuspending(false)} onDone={(s) => { setShop(s); setSuspending(false) }} />}
+      {resuming && <ResumeDialog<Shop> shop={shop} onClose={() => setResuming(false)} onDone={(s) => { setShop(s); setResuming(false) }} />}
 
       {confirmNew && (
         <Modal onClose={() => setConfirmNew(false)}>

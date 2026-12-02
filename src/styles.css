@@ -118,6 +118,8 @@ input[aria-invalid=true] { border-color: var(--bad); }
 .btn.p { background: var(--ink); color: var(--on-ink); border-color: transparent; } .btn.p:hover { background: var(--ink); filter: brightness(1.12); }
 .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
 .btn.sm { padding: 5px 12px; min-height: 32px; font-size: 12.5px; } .btn.wide { width: 100%; }
+.btn.danger { color: #C0343A; } .mfoot .btn.danger { background: #C0343A; color: #fff; border-color: transparent; } .mfoot .btn.danger:hover { background: #A52C31; }
+.notice { background: #FCE4E4; color: #7E1F24; border-radius: var(--r); padding: 14px 18px; line-height: 1.55; }
 .pw { position: relative; } .pw input { padding-right: 66px; }
 .pw-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: var(--accent-ink); font-weight: 800; font-size: 12.5px; cursor: pointer; padding: 6px 10px; border-radius: 999px; }
 .pw-toggle:hover { background: var(--soft); }

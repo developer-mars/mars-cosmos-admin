@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { get } from '../api'
 import { can } from '../auth'
 import { Chip, Tabs } from '../components/ui'
+import { ResumeDialog, SuspendDialog } from '../components/SuspendDialogs'
 import { ago, dOnly, type Tone } from '../format'
 
 type Status = 'Active' | 'Expiring' | 'Expired' | 'Suspended' | 'Waiting'
@@ -35,7 +36,10 @@ export function Shops() {
   const [q, setQ] = useState('')
   const [shops, setShops] = useState<ShopRow[] | null>(null)
   const [error, setError] = useState('')
-  useEffect(() => { get<{ shops: ShopRow[] }>('/v1/admin/shops').then((r) => setShops(r.shops), (e: Error) => setError(e.message)) }, [])
+  const [dialog, setDialog] = useState<{ shop: ShopRow; kind: 'suspend' | 'resume' } | null>(null)
+  const reload = (): void => { get<{ shops: ShopRow[] }>('/v1/admin/shops').then((r) => setShops(r.shops), (e: Error) => setError(e.message)) }
+  useEffect(reload, [])
+  const canSuspend = can('shops.suspend')
 
   const needle = q.trim().toLowerCase()
   const list = (shops ?? []).filter((s) => keep(s, filter) && (!needle || `${s.name} ${s.owner} ${s.mobile} ${s.city}`.toLowerCase().includes(needle)))
@@ -48,7 +52,7 @@ export function Shops() {
         {error ? <div className="empty" role="alert">Could not load the shops: {error}</div>
           : shops === null ? <div className="empty">Loading…</div>
           : list.length ? (
-            <div className="tw"><table><thead><tr><th>Shop</th><th>Owner</th><th>City</th><th>Plan</th><th className="r">PCs</th><th>Expires</th><th>Last seen</th><th>Status</th></tr></thead><tbody>
+            <div className="tw"><table><thead><tr><th>Shop</th><th>Owner</th><th>City</th><th>Plan</th><th className="r">PCs</th><th>Expires</th><th>Last seen</th><th>Status</th>{canSuspend && <th />}</tr></thead><tbody>
               {list.map((s) => (
                 <tr key={s.shopId} className="click" onClick={() => nav(`/shops/${s.shopId}`)}>
                   <td><b>{s.name}</b></td><td>{s.owner}<div className="muted mono">{phone(s.mobile)}</div></td><td>{s.city}</td><td>{s.planName}</td>
@@ -56,11 +60,14 @@ export function Shops() {
                   <td>{s.expires ? dOnly(new Date(s.expires).getTime()) : <span className="muted">—</span>}</td>
                   <td>{s.lastSeen ? ago(new Date(s.lastSeen).getTime()) : <span className="muted">Not activated</span>}</td>
                   <td><Chip tone={TONE[s.status]}>{LABEL[s.status]}</Chip></td>
+                  {canSuspend && <td className="r"><button type="button" className={"btn sm" + (s.status === "Suspended" ? "" : " danger")} onClick={(e) => { e.stopPropagation(); setDialog({ shop: s, kind: s.status === "Suspended" ? "resume" : "suspend" }) }}>{s.status === "Suspended" ? "Switch on" : "Suspend"}</button></td>}
                 </tr>
               ))}
             </tbody></table></div>
           ) : <div className="empty">{shops.length ? 'No shops match.' : 'No shops yet. Onboard the first one.'}</div>}
       </div>
+      {dialog?.kind === "suspend" && <SuspendDialog<unknown> shop={dialog.shop} onClose={() => setDialog(null)} onDone={() => { setDialog(null); reload() }} />}
+      {dialog?.kind === "resume" && <ResumeDialog<unknown> shop={dialog.shop} onClose={() => setDialog(null)} onDone={() => { setDialog(null); reload() }} />}
     </>
   )
 }
