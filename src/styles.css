@@ -1,7 +1,7 @@
 /* MARS Admin look, ported from the MARS POS prototype: two looks (Minimal Pills, Deep Blue Pro), one accent colour, optional Liquid Glass.
    The look, accent and glass are set on <html> by src/theme.ts (data-theme, data-hl, data-glass and the --accent* variables). */
 :root {
-  color-scheme: light;
+  color-scheme: light; accent-color: var(--accent);
   --good: #2F9E5F; --bad: #E5484D; --warn: #C27A00;
   --accent: #EE5A2B; --accent-soft: #FDE9E0; --accent-tint: #F6B9A3; --accent-ink: #D14A1E;
   --hero: linear-gradient(150deg, #F37A52, #EE5A2B 55%, #D14A1E); --hero-sh: 0 10px 24px rgba(238, 90, 43, .28); --hero-sh-c: rgba(238, 90, 43, .32);
@@ -57,7 +57,7 @@ h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.03em; } h2 
 [data-theme=pill] .bar { padding: 14px 22px 8px 14px; }
 .pillinfo { background: var(--card); border: 1px solid var(--line); border-radius: var(--rs); padding: 8px 16px; font-size: 12.5px; font-weight: 600; color: var(--muted); white-space: nowrap; } .pillinfo b { color: var(--text); font-weight: 800; }
 [data-theme=pill] .pillinfo { border-color: transparent; }
-.view { padding: 6px 22px 40px; display: flex; flex-direction: column; gap: 14px; animation: viewIn .3s cubic-bezier(.2, .7, .2, 1) both; }
+.view { padding: 6px 22px 40px; display: flex; flex-direction: column; gap: 14px; animation: viewIn .3s cubic-bezier(.2, .7, .2, 1) backwards; }
 [data-theme=pill] .view { padding: 6px 22px 40px 14px; }
 
 /* ---------- profile and appearance menu ---------- */
@@ -101,7 +101,6 @@ a.kpi:hover { transform: translateY(-3px); box-shadow: 0 12px 28px rgba(0, 0, 0,
 .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .stackv { display: flex; flex-direction: column; gap: 12px; }
 .empty { padding: 24px; text-align: center; color: var(--muted); }
-.sample { font-size: 12px; color: var(--muted); margin: 0; }
 
 /* ---------- forms and buttons ---------- */
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; } .row > .f { flex: 1; min-width: 160px; }

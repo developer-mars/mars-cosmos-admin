@@ -2,14 +2,38 @@ import { useEffect, useState } from 'react'
 import { get, post, put } from '../api'
 import { can, currentUser } from '../auth'
 import { Chip, Field, Modal, PasswordInput, Tabs, toast } from '../components/ui'
-import { ADDONS, addonName } from '../addons'
 import { ago, dOnly, dt, inr, type Tone } from '../format'
 
 interface PlanRow { key: string; name: string; yearPrice: number; counters: number; includes: string[] }
+interface AddonRow { key: string; name: string; description: string; monthlyPrice: number; needsInternet: boolean }
+interface AddonForm { key: string | null; name: string; description: string; price: string; net: boolean }
 
 export function Plans() {
   const isAdmin = can('plans.edit')
   const [plans, setPlans] = useState<PlanRow[] | null>(null)
+  const [addons, setAddons] = useState<AddonRow[] | null>(null)
+  const [addonError, setAddonError] = useState('')
+  const [af, setAf] = useState<AddonForm | null>(null)
+  const [aErr, setAErr] = useState<{ name?: string; description?: string; price?: string; server?: string }>({})
+  const addonName = (k: string): string => addons?.find((a) => a.key === k)?.name ?? k
+  const openAddon = (a?: AddonRow) => { setAErr({}); setAf(a ? { key: a.key, name: a.name, description: a.description, price: String(a.monthlyPrice), net: a.needsInternet } : { key: null, name: '', description: '', price: '', net: false }) }
+  const saveAddon = async () => {
+    if (!af) return
+    const e: typeof aErr = {}
+    const name = af.name.trim()
+    if (name.length < 2) e.name = 'The add-on name needs at least 2 characters.'
+    else if (addons?.some((a) => a.key !== af.key && a.name.toLowerCase() === name.toLowerCase())) e.name = 'An add-on with this name already exists.'
+    if (af.description.trim().length > 120) e.description = 'The description is too long (120 characters at most).'
+    if (af.price === '') e.price = 'Type the price in whole rupees (0 for free).'
+    setAErr(e)
+    if (e.name || e.description || e.price) return
+    const body = { name, description: af.description.trim(), monthlyPrice: Number(af.price), needsInternet: af.net }
+    setSaving(true)
+    try {
+      const r = af.key ? await put<{ addons: AddonRow[] }>(`/v1/admin/addons/${af.key}`, body) : await post<{ addons: AddonRow[] }>('/v1/admin/addons', body)
+      setAddons(r.addons); setAf(null); toast(af.key ? 'Add-on saved.' : `Add-on “${name}” added.`)
+    } catch (err) { setAErr({ server: err instanceof Error ? err.message : 'Could not save the add-on.' }) } finally { setSaving(false) }
+  }
   const [counts, setCounts] = useState<Record<string, number>>({})
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<{ key: string; price: string } | null>(null)
@@ -35,6 +59,7 @@ export function Plans() {
   }
   useEffect(() => {
     get<{ plans: PlanRow[] }>('/v1/admin/plans').then((r) => setPlans(r.plans), (e: Error) => setError(e.message))
+    get<{ addons: AddonRow[] }>('/v1/admin/addons').then((r) => setAddons(r.addons), (e: Error) => setAddonError(e.message))
     get<{ shops: Array<{ plan: string }> }>('/v1/admin/shops').then((r) => setCounts(r.shops.reduce<Record<string, number>>((a, s) => ({ ...a, [s.plan]: (a[s.plan] ?? 0) + 1 }), {})), () => undefined)
   }, [])
   const save = async () => {
@@ -61,11 +86,12 @@ export function Plans() {
             </div>
             <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
               <legend className="muted" style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>Included add-ons</legend>
-              {ADDONS.map((a) => (
-                <label key={a.k} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '4px 0' }}>
-                  <input type="checkbox" style={{ width: 18, height: 18 }} checked={nf.includes.includes(a.k)} onChange={(e) => setNf({ ...nf, includes: e.target.checked ? [...nf.includes, a.k] : nf.includes.filter((k) => k !== a.k) })} />{a.n}
+              {(addons ?? []).map((a) => (
+                <label key={a.key} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '4px 0' }}>
+                  <input type="checkbox" style={{ width: 18, height: 18 }} checked={nf.includes.includes(a.key)} onChange={(e) => setNf({ ...nf, includes: e.target.checked ? [...nf.includes, a.key] : nf.includes.filter((k) => k !== a.key) })} />{a.name}
                 </label>
               ))}
+              {!addons && <div className="muted">{addonError ? 'Could not load the add-ons.' : 'Loading…'}</div>}
             </fieldset>
             {nErr.server && <div className="err" role="alert">{nErr.server}</div>}
             <div className="row" style={{ justifyContent: 'flex-end' }}>
@@ -94,11 +120,32 @@ export function Plans() {
         )}
         <p className="muted" style={{ margin: 0 }}>Prices are kept in the database. The dashboard’s yearly plan value uses them.{isAdmin ? '' : ' Only an Admin can change them.'}</p>
       </div>
-      <div className="panel"><h2>Add-ons</h2>
-        <div className="tw"><table><thead><tr><th>Add-on</th><th>What it does</th><th className="r">Price / month</th><th>Internet</th></tr></thead><tbody>
-          {ADDONS.map((a) => <tr key={a.k}><td><b>{a.n}</b></td><td>{a.d}</td><td className="r num">{a.price ? inr(a.price) : 'Free'}</td><td>{a.net ? 'Needed' : 'Not needed'}</td></tr>)}
-        </tbody></table></div>
-        <p className="sample">Example prices. The final prices are set by the Admin; WhatsApp add-ons include Meta’s per-message cost.</p>
+      {af && (
+        <Modal onClose={() => setAf(null)}>
+          <form className="stackv" onSubmit={(e) => { e.preventDefault(); void saveAddon() }}>
+            <h2>{af.key ? 'Edit add-on' : 'New add-on'}</h2>
+            <Field label="Add-on name" id="ad-name" error={aErr.name}><input id="ad-name" value={af.name} maxLength={40} autoFocus onChange={(e) => setAf({ ...af, name: e.target.value })} aria-invalid={!!aErr.name} /></Field>
+            <Field label="What it does" id="ad-desc" error={aErr.description} hint="One short line, shown to staff."><input id="ad-desc" value={af.description} maxLength={120} onChange={(e) => setAf({ ...af, description: e.target.value })} aria-invalid={!!aErr.description} /></Field>
+            <Field label="Price per month (₹)" id="ad-price" error={aErr.price} hint="Whole rupees. Type 0 for free."><input id="ad-price" inputMode="numeric" value={af.price} onChange={(e) => setAf({ ...af, price: e.target.value.replace(/\D/g, '').slice(0, 7) })} aria-invalid={!!aErr.price} /></Field>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" style={{ width: 18, height: 18 }} checked={af.net} onChange={(e) => setAf({ ...af, net: e.target.checked })} />Needs internet on the shop PC</label>
+            {aErr.server && <div className="err" role="alert">{aErr.server}</div>}
+            <div className="row" style={{ justifyContent: 'flex-end' }}>
+              <button type="button" className="btn" onClick={() => setAf(null)}>Cancel</button>
+              <button type="submit" className="btn p" disabled={saving}>{saving ? 'Saving…' : af.key ? 'Save' : 'Add add-on'}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+      <div className="panel"><div className="row mid" style={{ justifyContent: 'space-between' }}><h2>Add-ons</h2>{isAdmin && <button type="button" className="btn sm p" onClick={() => openAddon()}>+ New add-on</button>}</div>
+        {addonError ? <div className="empty" role="alert">Could not load the add-ons: {addonError}</div> : !addons ? <div className="empty">Loading…</div> : (
+          <div className="tw"><table><thead><tr><th>Add-on</th><th>What it does</th><th className="r">Price / month</th><th>Internet</th>{isAdmin && <th />}</tr></thead><tbody>
+            {addons.map((a) => (
+              <tr key={a.key}><td><b>{a.name}</b></td><td>{a.description}</td><td className="r num">{a.monthlyPrice ? inr(a.monthlyPrice) : 'Free'}</td><td>{a.needsInternet ? 'Needed' : 'Not needed'}</td>
+                {isAdmin && <td className="r"><button type="button" className="btn sm" onClick={() => openAddon(a)}>Edit</button></td>}</tr>
+            ))}
+          </tbody></table></div>
+        )}
+        <p className="muted" style={{ margin: 0 }}>Add-ons and their prices are kept in the database. WhatsApp add-ons also carry Meta’s per-message cost.{isAdmin ? '' : ' Only an Admin can change them.'}</p>
       </div>
     </>
   )
