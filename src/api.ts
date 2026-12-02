@@ -5,11 +5,15 @@ export class ApiError extends Error {
 
 export const post = <T>(path: string, body: unknown): Promise<T> => send<T>('POST', path, body)
 export const put = <T>(path: string, body: unknown): Promise<T> => send<T>('PUT', path, body)
+export const del = <T>(path: string): Promise<T> => send<T>('DELETE', path)
 
-async function send<T>(method: 'POST' | 'PUT', path: string, body: unknown): Promise<T> {
+async function send<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
   let res: Response
   try {
-    res = await fetch(__API_BASE__ + path, { method, credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    // a DELETE has no body, so it must not claim to send JSON
+    res = await fetch(__API_BASE__ + path, body === undefined
+      ? { method, credentials: 'include' }
+      : { method, credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
   } catch {
     throw new ApiError('Could not reach the server. Check that it is running.', 0)
   }

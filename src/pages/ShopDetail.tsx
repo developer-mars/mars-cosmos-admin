@@ -55,7 +55,7 @@ export function ShopDetail() {
   return (
     <>
       <div className="head">
-        <div><div className="muted"><Link to="/shops">Shops</Link> /</div><h1>{shop.name}</h1>
+        <div><div className="muted"><Link to="/shops">Shops</Link></div><h1>{shop.name}</h1>
           <div className="row mid"><Chip tone={SHOP_TONE[shop.status]}>{SHOP_LABEL[shop.status]}</Chip><span className="muted">{shop.planName} plan{shop.expires ? ` · licence until ${day(shop.expires)}` : ''}</span></div></div>
         {shop.canSuspend && (shop.status === 'Suspended'
           ? <button type="button" className="btn p" disabled={busy} onClick={() => setResuming(true)}>Switch shop on</button>

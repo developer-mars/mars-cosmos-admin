@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { get, post, put } from '../api'
+import { del, get, post, put } from '../api'
 import { can, currentUser } from '../auth'
 import { Chip, Field, Modal, PasswordInput, Tabs, toast } from '../components/ui'
 import { ago, dOnly, dt, inr, type Tone } from '../format'
@@ -14,8 +14,33 @@ export function Plans() {
   const [addons, setAddons] = useState<AddonRow[] | null>(null)
   const [addonError, setAddonError] = useState('')
   const [af, setAf] = useState<AddonForm | null>(null)
+  // quick add of a new add-on from inside the New plan form
+  const [qa, setQa] = useState({ name: '', price: '' })
+  const [qaErr, setQaErr] = useState('')
+  const [qaBusy, setQaBusy] = useState(false)
+  const quickAddon = async () => {
+    const name = qa.name.trim()
+    if (name.length < 2) return setQaErr('Type the add-on name (at least 2 characters).')
+    if (addons?.some((a) => a.name.toLowerCase() === name.toLowerCase())) return setQaErr('An add-on with this name already exists.')
+    if (qa.price === '') return setQaErr('Type the monthly price in rupees (0 for free).')
+    setQaBusy(true); setQaErr('')
+    try {
+      const r = await post<{ addons: AddonRow[]; added: string }>('/v1/admin/addons', { name, description: '', monthlyPrice: Number(qa.price), needsInternet: false })
+      setAddons(r.addons); setNf((f) => ({ ...f, includes: [...f.includes, r.added] })); setQa({ name: '', price: '' }); toast(`Add-on “${name}” added and ticked.`)
+    } catch (e) { setQaErr(e instanceof Error ? e.message : 'Could not add the add-on.') } finally { setQaBusy(false) }
+  }
   const [aErr, setAErr] = useState<{ name?: string; description?: string; price?: string; server?: string }>({})
   const addonName = (k: string): string => addons?.find((a) => a.key === k)?.name ?? k
+  const [removing, setRemoving] = useState<AddonRow | null>(null)
+  const [removeErr, setRemoveErr] = useState('')
+  const removeAddon = async () => {
+    if (!removing) return
+    setSaving(true); setRemoveErr('')
+    try {
+      const r = await del<{ addons: AddonRow[]; plans: PlanRow[] }>(`/v1/admin/addons/${encodeURIComponent(removing.key)}`)
+      setAddons(r.addons); setPlans(r.plans); setNf((f) => ({ ...f, includes: f.includes.filter((k) => k !== removing.key) })); toast(`Add-on “${removing.name}” deleted.`); setRemoving(null)
+    } catch (e) { setRemoveErr(e instanceof Error ? e.message : 'Could not delete the add-on.') } finally { setSaving(false) }
+  }
   const openAddon = (a?: AddonRow) => { setAErr({}); setAf(a ? { key: a.key, name: a.name, description: a.description, price: String(a.monthlyPrice), net: a.needsInternet } : { key: null, name: '', description: '', price: '', net: false }) }
   const saveAddon = async () => {
     if (!af) return
@@ -80,18 +105,32 @@ export function Plans() {
           <form className="stackv" onSubmit={(e) => { e.preventDefault(); void addPlan() }}>
             <h2>New plan</h2>
             <Field label="Plan name" id="np-name" error={nErr.name}><input id="np-name" value={nf.name} maxLength={40} autoFocus onChange={(e) => setNf({ ...nf, name: e.target.value })} aria-invalid={!!nErr.name} /></Field>
-            <div className="row">
+            <div className="row start">
               <Field label="Price per year (₹)" id="np-price" error={nErr.price}><input id="np-price" inputMode="numeric" value={nf.price} onChange={(e) => setNf({ ...nf, price: e.target.value.replace(/\D/g, '').slice(0, 8) })} aria-invalid={!!nErr.price} /></Field>
               <Field label="Counters" id="np-counters" error={nErr.counters}><input id="np-counters" inputMode="numeric" value={nf.counters} onChange={(e) => setNf({ ...nf, counters: e.target.value.replace(/\D/g, '').slice(0, 2) })} aria-invalid={!!nErr.counters} /></Field>
             </div>
             <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
               <legend className="muted" style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>Included add-ons</legend>
               {(addons ?? []).map((a) => (
-                <label key={a.key} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '4px 0' }}>
-                  <input type="checkbox" style={{ width: 18, height: 18 }} checked={nf.includes.includes(a.key)} onChange={(e) => setNf({ ...nf, includes: e.target.checked ? [...nf.includes, a.key] : nf.includes.filter((k) => k !== a.key) })} />{a.name}
-                </label>
+                <div key={a.key} className="chk">
+                  <label>
+                    <input type="checkbox" style={{ width: 18, height: 18 }} checked={nf.includes.includes(a.key)} onChange={(e) => setNf({ ...nf, includes: e.target.checked ? [...nf.includes, a.key] : nf.includes.filter((k) => k !== a.key) })} />{a.name}
+                  </label>
+                  <button type="button" className="x" aria-label={`Delete add-on ${a.name}`} title="Delete this add-on" onClick={() => { setRemoveErr(''); setRemoving(a) }}>✕</button>
+                </div>
               ))}
               {!addons && <div className="muted">{addonError ? 'Could not load the add-ons.' : 'Loading…'}</div>}
+              {addons && (
+                <div className="qa">
+                  <div className="muted" style={{ fontWeight: 700 }}>Need another add-on? Add it here</div>
+                  <div className="row mid">
+                    <input type="text" aria-label="New add-on name" placeholder="Add-on name" style={{ flex: '1 1 0', minWidth: 140 }} value={qa.name} maxLength={40} onChange={(e) => { setQa({ ...qa, name: e.target.value }); setQaErr('') }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void quickAddon() } }} />
+                    <input type="text" inputMode="numeric" aria-label="New add-on price per month" placeholder="₹ / month" style={{ width: 120, flex: 'none' }} value={qa.price} onChange={(e) => { setQa({ ...qa, price: e.target.value.replace(/\D/g, '').slice(0, 7) }); setQaErr('') }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void quickAddon() } }} />
+                    <button type="button" className="btn" disabled={qaBusy} onClick={() => void quickAddon()}>{qaBusy ? 'Adding…' : '+ Add'}</button>
+                  </div>
+                  {qaErr && <div className="err" role="alert">{qaErr}</div>}
+                </div>
+              )}
             </fieldset>
             {nErr.server && <div className="err" role="alert">{nErr.server}</div>}
             <div className="row" style={{ justifyContent: 'flex-end' }}>
@@ -136,12 +175,24 @@ export function Plans() {
           </form>
         </Modal>
       )}
+      {removing && (
+        <Modal onClose={() => setRemoving(null)}>
+          <h2>Delete “{removing.name}”?</h2>
+          {(() => {
+            const used = (plans ?? []).filter((p) => p.includes.includes(removing.key))
+            return <p style={{ margin: 0 }}>{used.length ? <>It is included in {used.length === 1 ? 'the plan' : 'the plans'} <b>{used.map((p) => p.name).join(', ')}</b> and will be taken out of {used.length === 1 ? 'it' : 'them'}. </> : null}Shops already on a plan are not changed. This cannot be undone, but you can add the add-on again later.</p>
+          })()}
+          {removeErr && <div className="err" role="alert">{removeErr}</div>}
+          <div className="mfoot"><button type="button" className="btn" onClick={() => setRemoving(null)}>Cancel</button>
+            <button type="button" className="btn danger" disabled={saving} onClick={() => void removeAddon()}>{saving ? 'Deleting…' : 'Delete add-on'}</button></div>
+        </Modal>
+      )}
       <div className="panel"><div className="row mid" style={{ justifyContent: 'space-between' }}><h2>Add-ons</h2>{isAdmin && <button type="button" className="btn sm p" onClick={() => openAddon()}>+ New add-on</button>}</div>
         {addonError ? <div className="empty" role="alert">Could not load the add-ons: {addonError}</div> : !addons ? <div className="empty">Loading…</div> : (
           <div className="tw"><table><thead><tr><th>Add-on</th><th>What it does</th><th className="r">Price / month</th><th>Internet</th>{isAdmin && <th />}</tr></thead><tbody>
             {addons.map((a) => (
               <tr key={a.key}><td><b>{a.name}</b></td><td>{a.description}</td><td className="r num">{a.monthlyPrice ? inr(a.monthlyPrice) : 'Free'}</td><td>{a.needsInternet ? 'Needed' : 'Not needed'}</td>
-                {isAdmin && <td className="r"><button type="button" className="btn sm" onClick={() => openAddon(a)}>Edit</button></td>}</tr>
+                {isAdmin && <td className="r"><button type="button" className="btn sm" onClick={() => openAddon(a)}>Edit</button>{' '}<button type="button" className="btn sm danger" onClick={() => { setRemoveErr(''); setRemoving(a) }}>Delete</button></td>}</tr>
             ))}
           </tbody></table></div>
         )}
