@@ -14,6 +14,13 @@ export function Plans() {
   const [addons, setAddons] = useState<AddonRow[] | null>(null)
   const [addonError, setAddonError] = useState('')
   const [af, setAf] = useState<AddonForm | null>(null)
+  /** Ticking an add-on in the New plan form raises the yearly price by that add-on's price for 12 months; unticking takes it off again. */
+  const toggled = <F extends { price: string; includes: string[] }>(f: F, a: { key: string; monthlyPrice: number }, on: boolean): F => {
+    if (on === f.includes.includes(a.key)) return f
+    const extra = a.monthlyPrice * 12
+    const price = !extra || (!on && f.price === '') ? f.price : String(Math.max(0, (Number(f.price) || 0) + (on ? extra : -extra)))
+    return { ...f, price, includes: on ? [...f.includes, a.key] : f.includes.filter((k) => k !== a.key) }
+  }
   // quick add of a new add-on from inside the New plan form
   const [qa, setQa] = useState({ name: '', price: '' })
   const [qaErr, setQaErr] = useState('')
@@ -26,7 +33,7 @@ export function Plans() {
     setQaBusy(true); setQaErr('')
     try {
       const r = await post<{ addons: AddonRow[]; added: string }>('/v1/admin/addons', { name, description: '', monthlyPrice: Number(qa.price), needsInternet: false })
-      setAddons(r.addons); setNf((f) => ({ ...f, includes: [...f.includes, r.added] })); setQa({ name: '', price: '' }); toast(`Add-on “${name}” added and ticked.`)
+      setAddons(r.addons); setNf((f) => toggled(f, { key: r.added, monthlyPrice: Number(qa.price) }, true)); setQa({ name: '', price: '' }); toast(`Add-on “${name}” added and ticked.`)
     } catch (e) { setQaErr(e instanceof Error ? e.message : 'Could not add the add-on.') } finally { setQaBusy(false) }
   }
   const [aErr, setAErr] = useState<{ name?: string; description?: string; price?: string; server?: string }>({})
@@ -38,7 +45,7 @@ export function Plans() {
     setSaving(true); setRemoveErr('')
     try {
       const r = await del<{ addons: AddonRow[]; plans: PlanRow[] }>(`/v1/admin/addons/${encodeURIComponent(removing.key)}`)
-      setAddons(r.addons); setPlans(r.plans); setNf((f) => ({ ...f, includes: f.includes.filter((k) => k !== removing.key) })); toast(`Add-on “${removing.name}” deleted.`); setRemoving(null)
+      setAddons(r.addons); setPlans(r.plans); setNf((f) => toggled(f, removing, false)); toast(`Add-on “${removing.name}” deleted.`); setRemoving(null)
     } catch (e) { setRemoveErr(e instanceof Error ? e.message : 'Could not delete the add-on.') } finally { setSaving(false) }
   }
   const openAddon = (a?: AddonRow) => { setAErr({}); setAf(a ? { key: a.key, name: a.name, description: a.description, price: String(a.monthlyPrice), net: a.needsInternet } : { key: null, name: '', description: '', price: '', net: false }) }
@@ -106,7 +113,7 @@ export function Plans() {
             <h2>New plan</h2>
             <Field label="Plan name" id="np-name" error={nErr.name}><input id="np-name" value={nf.name} maxLength={40} autoFocus onChange={(e) => setNf({ ...nf, name: e.target.value })} aria-invalid={!!nErr.name} /></Field>
             <div className="row start">
-              <Field label="Price per year (₹)" id="np-price" error={nErr.price}><input id="np-price" inputMode="numeric" value={nf.price} onChange={(e) => setNf({ ...nf, price: e.target.value.replace(/\D/g, '').slice(0, 8) })} aria-invalid={!!nErr.price} /></Field>
+              <Field label="Price per year (₹)" id="np-price" error={nErr.price} hint="Ticking an add-on adds its price for 12 months. You can still change the total."><input id="np-price" inputMode="numeric" value={nf.price} onChange={(e) => setNf({ ...nf, price: e.target.value.replace(/\D/g, '').slice(0, 8) })} aria-invalid={!!nErr.price} /></Field>
               <Field label="Counters" id="np-counters" error={nErr.counters}><input id="np-counters" inputMode="numeric" value={nf.counters} onChange={(e) => setNf({ ...nf, counters: e.target.value.replace(/\D/g, '').slice(0, 2) })} aria-invalid={!!nErr.counters} /></Field>
             </div>
             <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
@@ -114,7 +121,7 @@ export function Plans() {
               {(addons ?? []).map((a) => (
                 <div key={a.key} className="chk">
                   <label>
-                    <input type="checkbox" style={{ width: 18, height: 18 }} checked={nf.includes.includes(a.key)} onChange={(e) => setNf({ ...nf, includes: e.target.checked ? [...nf.includes, a.key] : nf.includes.filter((k) => k !== a.key) })} />{a.name}
+                    <input type="checkbox" style={{ width: 18, height: 18 }} checked={nf.includes.includes(a.key)} onChange={(e) => { const on = e.target.checked; setNf((f) => toggled(f, a, on)) }} />{a.name}{a.monthlyPrice > 0 && <span className="muted"> · adds {inr(a.monthlyPrice * 12)} / year</span>}
                   </label>
                   <button type="button" className="x" aria-label={`Delete add-on ${a.name}`} title="Delete this add-on" onClick={() => { setRemoveErr(''); setRemoving(a) }}>✕</button>
                 </div>
