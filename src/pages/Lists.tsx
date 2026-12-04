@@ -39,6 +39,15 @@ export function Plans() {
   const addonName = (k: string): string => addons?.find((a) => a.key === k)?.name ?? k
   const [removing, setRemoving] = useState<AddonRow | null>(null)
   const [removeErr, setRemoveErr] = useState('')
+  const [removingPlan, setRemovingPlan] = useState<PlanRow | null>(null)
+  const removePlan = async () => {
+    if (!removingPlan) return
+    setSaving(true); setRemoveErr('')
+    try {
+      const r = await del<{ plans: PlanRow[] }>(`/v1/admin/plans/${encodeURIComponent(removingPlan.key)}`)
+      setPlans(r.plans); toast(`Plan “${removingPlan.name}” deleted.`); setRemovingPlan(null)
+    } catch (e) { setRemoveErr(e instanceof Error ? e.message : 'Could not delete the plan.') } finally { setSaving(false) }
+  }
   const removeAddon = async () => {
     if (!removing) return
     setSaving(true); setRemoveErr('')
@@ -155,13 +164,24 @@ export function Plans() {
                 <td className="r num">{p.counters}</td><td>{p.includes.map(addonName).join(', ')}</td><td className="r num">{counts[p.key] ?? 0}</td>
                 {isAdmin && <td className="r">{editing?.key === p.key
                   ? <><button type="button" className="btn sm p" disabled={saving} onClick={() => void save()}>Save</button> <button type="button" className="btn sm" onClick={() => setEditing(null)}>Cancel</button></>
-                  : <button type="button" className="btn sm" onClick={() => setEditing({ key: p.key, price: String(p.yearPrice) })}>Change price</button>}</td>}
+                  : <><button type="button" className="btn sm" onClick={() => setEditing({ key: p.key, price: String(p.yearPrice) })}>Change price</button>{' '}<button type="button" className="btn sm danger" onClick={() => { setRemoveErr(''); setRemovingPlan(p) }}>Delete</button></>}</td>}
               </tr>
             ))}
           </tbody></table></div>
         )}
         <p className="muted" style={{ margin: 0 }}>Prices are kept in the database. The dashboard’s yearly plan value uses them.{isAdmin ? '' : ' Only an Admin can change them.'}</p>
       </div>
+      {removingPlan && (
+        <Modal onClose={() => setRemovingPlan(null)}>
+          <h2>Delete the “{removingPlan.name}” plan?</h2>
+          <p style={{ margin: 0 }}>{(counts[removingPlan.key] ?? 0) > 0
+            ? <>{counts[removingPlan.key]} {counts[removingPlan.key] === 1 ? 'shop is' : 'shops are'} on this plan, so it cannot be deleted yet. Move {counts[removingPlan.key] === 1 ? 'it' : 'them'} to another plan first.</>
+            : <>New shops can no longer be put on it. This cannot be undone, but you can add a plan with the same name later.</>}</p>
+          {removeErr && <div className="err" role="alert">{removeErr}</div>}
+          <div className="mfoot"><button type="button" className="btn" onClick={() => setRemovingPlan(null)}>Cancel</button>
+            <button type="button" className="btn danger" disabled={saving || (counts[removingPlan.key] ?? 0) > 0} onClick={() => void removePlan()}>{saving ? 'Deleting…' : 'Delete plan'}</button></div>
+        </Modal>
+      )}
       {af && (
         <Modal onClose={() => setAf(null)}>
           <form className="stackv" onSubmit={(e) => { e.preventDefault(); void saveAddon() }}>
