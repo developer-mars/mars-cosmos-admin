@@ -19,6 +19,12 @@ const STATES: Array<[string, string]> = [
   ['34', 'Puducherry'], ['35', 'Andaman and Nicobar Islands'], ['36', 'Telangana'], ['37', 'Andhra Pradesh'], ['38', 'Ladakh']
 ]
 
+/** The server's field names that differ from the form's. */
+const FORM_FIELD: Record<string, string> = { fullName: 'name', shopName: 'shop', contactNumber: 'contact', description: 'desc', gstin: 'gst', pincode: 'pin', stateCode: 'state', mode: 'backup' }
+const tooLong = (v: string, max: number) => v.trim().length > max ? `At most ${max} characters (now ${v.trim().length}).` : undefined
+const lengthOf = (v: string, min: number, max: number) => v.trim().length < min ? `At least ${min} characters.` : tooLong(v, max)
+const range = (v: string, max: number) => v && (Number(v) < 1 || Number(v) > max) ? `Type a number from 1 to ${max}.` : undefined
+
 type Verify = 'idle' | 'sent' | 'done'
 
 /** One verified contact: type it, press Send code, type the 6-digit code, Verify. The server sends the code and checks it. */
@@ -68,21 +74,27 @@ export function Onboard() {
   const [busy, setBusy] = useState(false)
   const [formErr, setFormErr] = useState('')
   const [serverErr, setServerErr] = useState<Record<string, string>>({})
-  const set = (k: keyof typeof f) => (v: string) => setF((p) => ({ ...p, [k]: v }))
+  const set = (k: keyof typeof f) => (v: string) => {
+    setF((p) => ({ ...p, [k]: v })); setFormErr('')
+    setServerErr(({ [k]: _fixed, ...rest }) => rest) // a changed field loses the server's old message
+  }
   const gst = f.gst.toUpperCase()
 
   const err: Record<string, string | undefined> = {
-    name: !f.name.trim() ? 'Type the owner’s full name.' : undefined,
+    name: !f.name.trim() ? 'Type the owner’s full name.' : lengthOf(f.name, 2, 80),
     mobile: f.mobile && !MOBILE_RE.test(f.mobile) ? MOBILE_MSG : undefined,
-    email: f.email && !EMAIL_RE.test(f.email) ? 'Type a valid email address.' : undefined,
+    email: f.email && !EMAIL_RE.test(f.email) ? 'Type a valid email address.' : tooLong(f.email, 120),
     password: f.password && !/^[0-9]{4}$/.test(f.password) ? 'Use exactly 4 digits.' : undefined,
-    shop: !f.shop.trim() ? 'Type the shop name.' : undefined,
+    shop: !f.shop.trim() ? 'Type the shop name.' : lengthOf(f.shop, 2, 80),
+    desc: tooLong(f.desc, 500),
     contact: f.contact && !MOBILE_RE.test(f.contact) ? MOBILE_MSG : undefined,
     gst: gst && !GST_RE.test(gst) ? 'The GST number is not valid. It has 15 characters, like 24AAAAA1111A1Z5.'
       : gst && gst.slice(0, 2) !== f.state ? `The GST number starts with ${gst.slice(0, 2)}, which is not the State chosen below.` : undefined,
-    address: !f.address.trim() ? 'Type the shop address.' : undefined,
-    city: !f.city.trim() ? 'Type the city.' : undefined,
-    pin: f.pin.length !== 6 ? 'Pincode has 6 digits.' : undefined
+    address: !f.address.trim() ? 'Type the shop address.' : lengthOf(f.address, 3, 200),
+    city: !f.city.trim() ? 'Type the city.' : lengthOf(f.city, 2, 60),
+    pin: !/^[1-9]d{5}$/.test(f.pin) ? 'Pincode has 6 digits and does not start with 0.' : undefined,
+    counters: range(f.counters, 50),
+    days: range(f.days, 3660)
   }
   const required = ['name', 'mobile', 'email', 'password', 'shop', 'contact', 'address', 'city', 'pin'] as const
   const missing = required.some((k) => !f[k])
@@ -111,7 +123,13 @@ export function Onboard() {
       })
       setCreated({ key: r.key, whatsapp: r.whatsapp, mobile: f.mobile, shop: f.shop.trim() })
     } catch (e) {
-      if (e instanceof ApiError) { setFormErr(e.message); setServerErr(e.fields) } else setFormErr('Something went wrong. Try again.')
+      if (e instanceof ApiError) {
+        const fields = Object.fromEntries(Object.entries(e.fields as Record<string, string>).map(([k, v]) => [FORM_FIELD[k] ?? k, v]))
+        setServerErr(fields)
+        // an error that belongs to an input is shown under it; only the rest appear by the button
+        const shown = Object.keys(fields).some((k) => k in f || k === 'photo')
+        setFormErr(shown ? 'Check the fields marked in red.' : e.message)
+      } else setFormErr('Something went wrong. Try again.')
     } finally { setBusy(false) }
   }
 
@@ -159,8 +177,8 @@ export function Onboard() {
             <h2>2 · Shop</h2>
             <Field label="Shop name *" id="shop" error={show('shop')}><input id="shop" type="text" value={f.shop} onChange={(e) => set('shop')(e.target.value)} /></Field>
             <Field label="Shop contact number *" id="contact" error={show('contact')} hint={MOBILE_MSG}><input id="contact" type="text" inputMode="numeric" value={f.contact} onChange={(e) => set('contact')(digits(e.target.value, 10))} /></Field>
-            <Field label="Shop description" id="desc"><textarea id="desc" rows={3} value={f.desc} onChange={(e) => set('desc')(e.target.value)} /></Field>
-            <Field label="GST number" id="gst" error={err['gst'] ?? serverErr['gstin']} hint="Optional. The first two digits are the state code (24 = Gujarat); the State below must match."><input id="gst" type="text" maxLength={15} value={gst} onChange={(e) => set('gst')(e.target.value.replace(/[^0-9a-zA-Z]/g, ''))} /></Field>
+            <Field label="Shop description" id="desc" error={show('desc')} hint={`${f.desc.trim().length} / 500 characters`}><textarea id="desc" rows={3} value={f.desc} onChange={(e) => set('desc')(e.target.value)} /></Field>
+            <Field label="GST number" id="gst" error={err['gst'] ?? serverErr['gst']} hint="Optional. The first two digits are the state code (24 = Gujarat); the State below must match."><input id="gst" type="text" maxLength={15} value={gst} onChange={(e) => set('gst')(e.target.value.replace(/[^0-9a-zA-Z]/g, ''))} /></Field>
           </section>
 
           <section className="panel">
@@ -168,7 +186,7 @@ export function Onboard() {
             <Field label="Address *" id="address" error={show('address')}><input id="address" type="text" value={f.address} onChange={(e) => set('address')(e.target.value)} /></Field>
             <div className="grid3">
               <Field label="City *" id="city" error={show('city')}><input id="city" type="text" value={f.city} onChange={(e) => set('city')(e.target.value)} /></Field>
-              <Field label="State *" id="state"><select id="state" value={f.state} onChange={(e) => set('state')(e.target.value)}>{STATES.map(([c, n]) => <option key={c} value={c}>{c} {n}</option>)}</select></Field>
+              <Field label="State *" id="state" error={serverErr['state']}><select id="state" value={f.state} onChange={(e) => set('state')(e.target.value)}>{STATES.map(([c, n]) => <option key={c} value={c}>{c} {n}</option>)}</select></Field>
               <Field label="Pincode *" id="pin" error={show('pin')}><input id="pin" type="text" inputMode="numeric" value={f.pin} onChange={(e) => set('pin')(digits(e.target.value, 6))} /></Field>
             </div>
           </section>
@@ -176,10 +194,10 @@ export function Onboard() {
           <section className="panel">
             <h2>4 · Plan and licence</h2>
             <div className="grid3">
-              <Field label="Plan" id="plan"><select id="plan" value={f.plan} onChange={(e) => set('plan')(e.target.value)}>{plans.map((p) => <option key={p.key} value={p.key}>{p.yearPrice === undefined ? p.name : `${p.name} · ${inr(p.yearPrice)} / year`}</option>)}</select></Field>
-              <Field label="Application mode" id="backup"><select id="backup" value={f.backup} onChange={(e) => set('backup')(e.target.value)}><option value="cloud">Online: data on this PC + cloud backup and restore</option><option value="local">Offline: data on this PC only (no cloud)</option></select></Field>
-              <Field label="Counters" id="counters"><input id="counters" type="text" inputMode="numeric" value={f.counters} onChange={(e) => set('counters')(digits(e.target.value, 2))} /></Field>
-              <Field label="Valid for (days)" id="days"><input id="days" type="text" inputMode="numeric" value={f.days} onChange={(e) => set('days')(digits(e.target.value, 4))} /></Field>
+              <Field label="Plan" id="plan" error={serverErr['plan']}><select id="plan" value={f.plan} onChange={(e) => set('plan')(e.target.value)}>{plans.map((p) => <option key={p.key} value={p.key}>{p.yearPrice === undefined ? p.name : `${p.name} · ${inr(p.yearPrice)} / year`}</option>)}</select></Field>
+              <Field label="Application mode" id="backup" error={serverErr['backup']}><select id="backup" value={f.backup} onChange={(e) => set('backup')(e.target.value)}><option value="cloud">Online: data on this PC + cloud backup and restore</option><option value="local">Offline: data on this PC only (no cloud)</option></select></Field>
+              <Field label="Counters" id="counters" error={err['counters'] ?? serverErr['counters']}><input id="counters" type="text" inputMode="numeric" value={f.counters} onChange={(e) => set('counters')(digits(e.target.value, 2))} /></Field>
+              <Field label="Valid for (days)" id="days" error={err['days'] ?? serverErr['days']}><input id="days" type="text" inputMode="numeric" value={f.days} onChange={(e) => set('days')(digits(e.target.value, 4))} /></Field>
             </div>
           </section>
         </div>
@@ -191,6 +209,7 @@ export function Onboard() {
               <li className={ev === 'done' ? 'yes' : ''}>{ev === 'done' ? '✓' : '•'} Email verified</li>
               {err['gst'] && <li className="err">! GST number needs fixing (optional field)</li>}
               {tried && missing && <li className="err">! Fill in every field marked *</li>}
+              {tried && !missing && !ready && ev === 'done' && <li className="err">! Check the fields marked in red</li>}
             </ul>
             <button type="button" className="btn p wide" disabled={ev !== 'done' || busy} onClick={() => void submit()}>{busy ? 'Creating…' : 'Create shop and send key'}</button>
             {formErr && <div className="err" role="alert">{formErr}</div>}
