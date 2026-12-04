@@ -92,7 +92,7 @@ export function Onboard() {
       : gst && gst.slice(0, 2) !== f.state ? `The GST number starts with ${gst.slice(0, 2)}, which is not the State chosen below.` : undefined,
     address: !f.address.trim() ? 'Type the shop address.' : lengthOf(f.address, 3, 200),
     city: !f.city.trim() ? 'Type the city.' : lengthOf(f.city, 2, 60),
-    pin: !/^[1-9]d{5}$/.test(f.pin) ? 'Pincode has 6 digits and does not start with 0.' : undefined,
+    pin: !/^[1-9]\d{5}$/.test(f.pin) ? 'Pincode has 6 digits and does not start with 0.' : undefined,
     counters: range(f.counters, 50),
     days: range(f.days, 3660)
   }
