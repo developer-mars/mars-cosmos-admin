@@ -59,7 +59,7 @@ function Verified({ id, label, value, onValue, valid, error, hint, mask, state, 
   )
 }
 
-const BLANK = { name: '', mobile: '', email: '', password: '', shop: '', contact: '', desc: '', gst: '', address: '', city: '', state: '24', pin: '', plan: 'smart', backup: 'cloud', counters: '1', days: '365' }
+const BLANK = { name: '', mobile: '', email: '', password: '', shop: '', contact: '', desc: '', gst: '', address: '', city: '', state: '24', pin: '', plan: 'smart', backup: 'cloud', counters: '1' }
 
 export function Onboard() {
   const [f, setF] = useState(BLANK)
@@ -93,8 +93,7 @@ export function Onboard() {
     address: !f.address.trim() ? 'Type the shop address.' : lengthOf(f.address, 3, 200),
     city: !f.city.trim() ? 'Type the city.' : lengthOf(f.city, 2, 60),
     pin: !/^[1-9]\d{5}$/.test(f.pin) ? 'Pincode has 6 digits and does not start with 0.' : undefined,
-    counters: range(f.counters, 50),
-    days: range(f.days, 3660)
+    counters: range(f.counters, 50)
   }
   const required = ['name', 'mobile', 'email', 'password', 'shop', 'contact', 'address', 'city', 'pin'] as const
   const missing = required.some((k) => !f[k])
@@ -119,7 +118,7 @@ export function Onboard() {
       const r = await post<{ key: string; whatsapp: { status: 'sent' | 'failed'; error?: string } }>('/v1/onboarding/submit', {
         fullName: f.name.trim(), mobile: f.mobile, email: f.email, password: f.password, ...(photo ? { photo } : {}),
         shopName: f.shop.trim(), description: f.desc.trim(), contactNumber: f.contact, gstin: gst, address: f.address.trim(), city: f.city.trim(),
-        stateCode: f.state, pincode: f.pin, plan: f.plan, mode: f.backup, counters: Number(f.counters) || 1, days: Number(f.days) || 365
+        stateCode: f.state, pincode: f.pin, plan: f.plan, mode: f.backup, counters: Number(f.counters) || 1
       })
       setCreated({ key: r.key, whatsapp: r.whatsapp, mobile: f.mobile, shop: f.shop.trim() })
     } catch (e) {
@@ -196,9 +195,7 @@ export function Onboard() {
             <div className="grid3">
               <Field label="Plan" id="plan" error={serverErr['plan']}><select id="plan" value={f.plan} onChange={(e) => set('plan')(e.target.value)}>{plans.map((p) => <option key={p.key} value={p.key}>{p.yearPrice === undefined ? p.name : `${p.name} · ${inr(p.yearPrice)} / year`}</option>)}</select></Field>
               <Field label="Application mode" id="backup" error={serverErr['backup']}><select id="backup" value={f.backup} onChange={(e) => set('backup')(e.target.value)}><option value="cloud">Online: data on this PC + cloud backup and restore</option><option value="local">Offline: data on this PC only (no cloud)</option></select></Field>
-              <Field label="Counters" id="counters" error={err['counters'] ?? serverErr['counters']}><input id="counters" type="text" inputMode="numeric" value={f.counters} onChange={(e) => set('counters')(digits(e.target.value, 2))} /></Field>
-              <Field label="Valid for (days)" id="days" error={err['days'] ?? serverErr['days']}><input id="days" type="text" inputMode="numeric" value={f.days} onChange={(e) => set('days')(digits(e.target.value, 4))} /></Field>
-            </div>
+              <Field label="Counters" id="counters" error={err['counters'] ?? serverErr['counters']}><input id="counters" type="text" inputMode="numeric" value={f.counters} onChange={(e) => set('counters')(digits(e.target.value, 2))} /></Field>            </div>
           </section>
         </div>
 
