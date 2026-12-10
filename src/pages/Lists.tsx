@@ -6,7 +6,7 @@ import { ago, dOnly, dt, inr, type Tone } from '../format'
 
 interface PlanRow { key: string; name: string; yearPrice: number; counters: number; includes: string[] }
 interface AddonRow { key: string; name: string; description: string; monthlyPrice: number; needsInternet: boolean }
-interface AddonForm { key: string | null; name: string }
+interface AddonForm { key: string | null; name: string; description: string; price: string; internet: boolean }
 
 export function Plans() {
   const isAdmin = can('plans.edit')
@@ -35,7 +35,7 @@ export function Plans() {
       setAddons(r.addons); setNf((f) => toggled(f, { key: r.added, monthlyPrice: 0 }, true)); setQa({ name: '' }); toast(`Add-on “${name}” added and ticked.`)
     } catch (e) { setQaErr(e instanceof Error ? e.message : 'Could not add the add-on.') } finally { setQaBusy(false) }
   }
-  const [aErr, setAErr] = useState<{ name?: string; server?: string }>({})
+  const [aErr, setAErr] = useState<{ name?: string; price?: string; server?: string }>({})
   const addonName = (k: string): string => addons?.find((a) => a.key === k)?.name ?? k
   const [removing, setRemoving] = useState<AddonRow | null>(null)
   const [removeErr, setRemoveErr] = useState('')
@@ -56,17 +56,17 @@ export function Plans() {
       setAddons(r.addons); setPlans(r.plans); setNf((f) => toggled(f, removing, false)); toast(`Add-on “${removing.name}” deleted.`); setRemoving(null)
     } catch (e) { setRemoveErr(e instanceof Error ? e.message : 'Could not delete the add-on.') } finally { setSaving(false) }
   }
-  const openAddon = (a?: AddonRow) => { setAErr({}); setAf(a ? { key: a.key, name: a.name } : { key: null, name: '' }) }
+  const openAddon = (a?: AddonRow) => { setAErr({}); setAf(a ? { key: a.key, name: a.name, description: a.description, price: String(a.monthlyPrice), internet: a.needsInternet } : { key: null, name: '', description: '', price: '0', internet: false }) }
   const saveAddon = async () => {
     if (!af) return
     const e: typeof aErr = {}
     const name = af.name.trim()
     if (name.length < 2) e.name = 'The add-on name needs at least 2 characters.'
     else if (addons?.some((a) => a.key !== af.key && a.name.toLowerCase() === name.toLowerCase())) e.name = 'An add-on with this name already exists.'
+    if (af.price === '') e.price = 'Type the price in whole rupees (0 = free).'
     setAErr(e)
-    if (e.name) return
-    // an edit changes only the name (price, description and internet need keep their stored values); a new add-on starts free
-    const body = af.key ? { name } : { name, monthlyPrice: 0 }
+    if (e.name || e.price) return
+    const body = { name, description: af.description.trim(), monthlyPrice: Number(af.price), needsInternet: af.internet }
     setSaving(true)
     try {
       const r = af.key ? await put<{ addons: AddonRow[] }>(`/v1/admin/addons/${af.key}`, body) : await post<{ addons: AddonRow[] }>('/v1/admin/addons', body)
@@ -175,6 +175,9 @@ export function Plans() {
           <form className="stackv" onSubmit={(e) => { e.preventDefault(); void saveAddon() }}>
             <h2>{af.key ? 'Edit add-on' : 'New add-on'}</h2>
             <Field label="Add-on name" id="ad-name" error={aErr.name}><input id="ad-name" value={af.name} maxLength={40} autoFocus onChange={(e) => setAf({ ...af, name: e.target.value })} aria-invalid={!!aErr.name} /></Field>
+            <Field label="What it does" id="ad-desc"><input id="ad-desc" value={af.description} maxLength={120} onChange={(e) => setAf({ ...af, description: e.target.value })} /></Field>
+            <Field label="Price per month (₹, 0 = free)" id="ad-price" error={aErr.price}><input id="ad-price" inputMode="numeric" value={af.price} onChange={(e) => { setAf({ ...af, price: e.target.value.replace(/\D/g, '').slice(0, 7) }); setAErr((x) => ({ ...x, price: undefined })) }} aria-invalid={!!aErr.price} /></Field>
+            <div className="chk"><label><input type="checkbox" style={{ width: 18, height: 18 }} checked={af.internet} onChange={(e) => setAf({ ...af, internet: e.target.checked })} />Needs internet</label></div>
             {aErr.server && <div className="err" role="alert">{aErr.server}</div>}
             <div className="row" style={{ justifyContent: 'flex-end' }}>
               <button type="button" className="btn" onClick={() => setAf(null)}>Cancel</button>
@@ -327,8 +330,9 @@ export function Payments() {
   )
 }
 
-interface Member { name: string; email: string; role: 'Admin' | 'Support' | 'Sales'; active: boolean; lastLoginAt: string | null }
-type Role = Member['role']
+interface Member { name: string; email: string; role: string; active: boolean; lastLoginAt: string | null }
+type Role = string
+interface RoleRow { key: string; name: string; permissions: string[]; builtIn: boolean; people: number }
 const BLANK_MEMBER = { name: '', email: '', role: 'Support' as Role, password: '' }
 
 export function Team() {
@@ -340,7 +344,30 @@ export function Team() {
   const [f, setF] = useState(BLANK_MEMBER)
   const [editing, setEditing] = useState<{ m: Member; role: Role; password: string } | null>(null)
   const [busy, setBusy] = useState(false)
-  useEffect(() => { get<{ team: Member[] }>('/v1/admin/team').then((r) => setTeam(r.team), (e: Error) => setError(e.message)) }, [])
+  const [roles, setRoles] = useState<RoleRow[]>([])
+  const [catalogue, setCatalogue] = useState<Record<string, string>>({})
+  const [roleForm, setRoleForm] = useState<{ key: string | null; name: string; permissions: string[] } | null>(null)
+  const [roleErr, setRoleErr] = useState('')
+  const [removingRole, setRemovingRole] = useState<RoleRow | null>(null)
+  const loadRoles = () => get<{ roles: RoleRow[]; permissions: Record<string, string> }>('/v1/admin/roles').then((r) => { setRoles(r.roles); setCatalogue(r.permissions) }, () => undefined)
+  useEffect(() => { get<{ team: Member[] }>('/v1/admin/team').then((r) => setTeam(r.team), (e: Error) => setError(e.message)); void loadRoles() }, [])
+  const saveRole = async () => {
+    if (!roleForm) return
+    const name = roleForm.name.trim()
+    if (name.length < 2) return setRoleErr('The role name needs at least 2 characters.')
+    setBusy(true); setRoleErr('')
+    try {
+      const body = { name, permissions: roleForm.permissions }
+      const r = roleForm.key ? await put<{ roles: RoleRow[] }>(`/v1/admin/roles/${roleForm.key}`, body) : await post<{ roles: RoleRow[] }>('/v1/admin/roles', body)
+      setRoles(r.roles); setRoleForm(null); toast(roleForm.key ? 'Role saved.' : `Role “${name}” added.`)
+      get<{ team: Member[] }>('/v1/admin/team').then((t) => setTeam(t.team), () => undefined) // a rename moves its people
+    } catch (e) { setRoleErr(e instanceof Error ? e.message : 'Could not save the role.') } finally { setBusy(false) }
+  }
+  const deleteRole = async () => {
+    if (!removingRole) return
+    setBusy(true); setRoleErr('')
+    try { const r = await del<{ roles: RoleRow[] }>(`/v1/admin/roles/${removingRole.key}`); setRoles(r.roles); toast(`Role “${removingRole.name}” deleted.`); setRemovingRole(null) } catch (e) { setRoleErr(e instanceof Error ? e.message : 'Could not delete the role.') } finally { setBusy(false) }
+  }
 
   const run = async (fn: () => Promise<{ team: Member[] }>, done: string, close: () => void) => {
     setBusy(true)
@@ -382,19 +409,52 @@ export function Team() {
             })}
           </tbody></table></div>
         )}
-        <div className="tw"><table><thead><tr><th>Role</th><th>Can do</th></tr></thead><tbody>
-          <tr><td><b>Admin</b></td><td>Everything: dashboard, shops, onboarding, plans and prices, payments, team and audit log</td></tr>
-          <tr><td><b>Support</b></td><td>Dashboard, shops, see plans</td></tr>
-          <tr><td><b>Sales</b></td><td>Dashboard, shops, onboard shops and send activation keys, see plans</td></tr>
+        <div className="row mid" style={{ justifyContent: 'space-between' }}><h2>Roles</h2>{isAdmin && <button type="button" className="btn sm p" onClick={() => { setRoleErr(''); setRoleForm({ key: null, name: '', permissions: [] }) }}>+ Create role</button>}</div>
+        <div className="tw"><table aria-label="Roles"><thead><tr><th>Role</th><th>Can do</th><th className="r">People</th>{isAdmin && <th />}</tr></thead><tbody>
+          {roles.map((r) => (
+            <tr key={r.key}><td><b>{r.name}</b></td>
+              <td>{r.name === 'Admin' ? 'Everything' : r.permissions.length ? r.permissions.map((k) => catalogue[k] ?? k).join(', ') : <span className="muted">Nothing yet</span>}</td>
+              <td className="r num">{r.people}</td>
+              {isAdmin && <td className="r">{r.name === 'Admin' ? <span className="muted">Fixed</span> : <><button type="button" className="btn sm" onClick={() => { setRoleErr(''); setRoleForm({ key: r.key, name: r.name, permissions: r.permissions }) }}>Edit</button>{' '}<button type="button" className="btn sm danger" onClick={() => { setRoleErr(''); setRemovingRole(r) }}>Delete</button></>}</td>}
+            </tr>
+          ))}
         </tbody></table></div>
         <p className="muted" style={{ margin: 0 }}>A role change applies on the member’s next page load. Menu items a role cannot use are hidden, and the server refuses them too.</p>
       </div>
+      {roleForm && (
+        <Modal onClose={() => setRoleForm(null)}>
+          <form className="stackv" onSubmit={(e) => { e.preventDefault(); void saveRole() }}>
+            <h2>{roleForm.key ? 'Edit role' : 'Create role'}</h2>
+            <Field label="Role name" id="rl-n"><input id="rl-n" value={roleForm.name} maxLength={40} autoFocus placeholder="e.g. Accounts" onChange={(e) => setRoleForm({ ...roleForm, name: e.target.value })} /></Field>
+            <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+              <legend className="muted" style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>What this role can use</legend>
+              {Object.entries(catalogue).map(([k, label]) => (
+                <div key={k} className="chk"><label><input type="checkbox" style={{ width: 18, height: 18 }} checked={roleForm.permissions.includes(k)} onChange={(e) => setRoleForm({ ...roleForm, permissions: e.target.checked ? [...roleForm.permissions, k] : roleForm.permissions.filter((x) => x !== k) })} />{label}</label></div>
+              ))}
+            </fieldset>
+            {roleErr && <div className="err" role="alert">{roleErr}</div>}
+            <div className="row" style={{ justifyContent: 'flex-end' }}>
+              <button type="button" className="btn" onClick={() => setRoleForm(null)}>Cancel</button>
+              <button type="submit" className="btn p" disabled={busy}>{busy ? 'Saving…' : roleForm.key ? 'Save' : 'Create role'}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+      {removingRole && (
+        <Modal onClose={() => setRemovingRole(null)}>
+          <h2>Delete the “{removingRole.name}” role?</h2>
+          <p style={{ margin: 0 }}>{removingRole.people > 0 ? <>{removingRole.people} {removingRole.people === 1 ? 'person has' : 'people have'} this role, so it cannot be deleted yet. Give {removingRole.people === 1 ? 'them' : 'them'} another role first.</> : <>It can no longer be given to anyone. This cannot be undone, but you can create a role with the same name later.</>}</p>
+          {roleErr && <div className="err" role="alert">{roleErr}</div>}
+          <div className="mfoot"><button type="button" className="btn" onClick={() => setRemovingRole(null)}>Cancel</button>
+            <button type="button" className="btn danger" disabled={busy || removingRole.people > 0} onClick={() => void deleteRole()}>{busy ? 'Deleting…' : 'Delete role'}</button></div>
+        </Modal>
+      )}
       {adding && (
         <Modal onClose={() => setAdding(false)}>
           <h2>Add team member</h2>
           <div className="row start"><Field label="Name" id="u-n"><input id="u-n" type="text" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field><Field label="Email" id="u-e"><input id="u-e" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field></div>
           <div className="row start">
-            <div className="f"><label htmlFor="u-r">Role</label><select id="u-r" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })}><option>Support</option><option>Sales</option><option>Admin</option></select></div>
+            <div className="f"><label htmlFor="u-r">Role</label><select id="u-r" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>{roles.map((r) => <option key={r.key} value={r.name}>{r.name}</option>)}</select></div>
             <Field label="Password" id="u-p" hint="At least 8 characters. Share it with them privately."><PasswordInput id="u-p" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
           </div>
           <div className="mfoot"><button type="button" className="btn" onClick={() => setAdding(false)}>Cancel</button>
@@ -404,7 +464,7 @@ export function Team() {
       {editing && (
         <Modal onClose={() => setEditing(null)}>
           <h2>Edit {editing.m.name}</h2>
-          <div className="f"><label htmlFor="e-r">Role</label><select id="e-r" value={editing.role} disabled={editing.m.email === me?.email} onChange={(e) => setEditing({ ...editing, role: e.target.value as Role })}><option>Support</option><option>Sales</option><option>Admin</option></select></div>
+          <div className="f"><label htmlFor="e-r">Role</label><select id="e-r" value={editing.role} disabled={editing.m.email === me?.email} onChange={(e) => setEditing({ ...editing, role: e.target.value })}>{roles.map((r) => <option key={r.key} value={r.name}>{r.name}</option>)}</select></div>
           <Field label="New password" id="e-p" hint="Leave empty to keep the current password."><PasswordInput id="e-p" autoComplete="new-password" value={editing.password} onChange={(e) => setEditing({ ...editing, password: e.target.value })} /></Field>
           <div className="mfoot"><button type="button" className="btn" onClick={() => setEditing(null)}>Cancel</button>
             <button type="button" className="btn p" disabled={busy} onClick={saveEdit}>Save</button></div>
