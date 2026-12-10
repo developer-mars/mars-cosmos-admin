@@ -75,49 +75,42 @@ export function Plans() {
   }
   const [counts, setCounts] = useState<Record<string, number>>({})
   const [error, setError] = useState('')
-  const [editing, setEditing] = useState<{ key: string; price: string } | null>(null)
+  /** the plan being edited in the form below; null when the form is adding a new plan */
+  const [editKey, setEditKey] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [adding, setAdding] = useState(false)
   const [nf, setNf] = useState({ name: '', price: '', counters: '1', includes: [] as string[] })
   const [nErr, setNErr] = useState<{ name?: string; price?: string; counters?: string; server?: string }>({})
-  const openAdd = () => { setNf({ name: '', price: '', counters: '1', includes: [] }); setNErr({}); setAdding(true) }
+  const openAdd = () => { setEditKey(null); setNf({ name: '', price: '', counters: '1', includes: [] }); setNErr({}); setAdding(true) }
+  const openEdit = (p: PlanRow) => { setEditKey(p.key); setNf({ name: p.name, price: String(p.yearPrice), counters: String(p.counters), includes: [...p.includes] }); setNErr({}); setAdding(true) }
   const addPlan = async () => {
     const e: typeof nErr = {}
     const name = nf.name.trim()
     if (name.length < 2) e.name = 'The plan name needs at least 2 characters.'
-    else if (plans?.some((p) => p.name.toLowerCase() === name.toLowerCase())) e.name = 'A plan with this name already exists.'
+    else if (plans?.some((p) => p.key !== editKey && p.name.toLowerCase() === name.toLowerCase())) e.name = 'A plan with this name already exists.'
     if (nf.price === '') e.price = 'Type the price in whole rupees.'
     if (!(Number(nf.counters) >= 1 && Number(nf.counters) <= 50)) e.counters = 'Counters: a number from 1 to 50.'
     setNErr(e)
     if (e.name || e.price || e.counters) return
     setSaving(true)
     try {
-      const r = await post<{ plans: PlanRow[] }>('/v1/admin/plans', { name, yearPrice: Number(nf.price), counters: Number(nf.counters), includes: nf.includes })
-      setPlans(r.plans); setAdding(false); toast(`Plan “${name}” added.`)
-    } catch (err) { setNErr({ server: err instanceof Error ? err.message : 'Could not add the plan.' }) } finally { setSaving(false) }
+      const body = { name, yearPrice: Number(nf.price), counters: Number(nf.counters), includes: nf.includes }
+      const r = editKey ? await put<{ plans: PlanRow[] }>(`/v1/admin/plans/${encodeURIComponent(editKey)}`, body) : await post<{ plans: PlanRow[] }>('/v1/admin/plans', body)
+      setPlans(r.plans); setAdding(false); toast(editKey ? `Plan “${name}” saved.` : `Plan “${name}” added.`)
+    } catch (err) { setNErr({ server: err instanceof Error ? err.message : 'Could not save the plan.' }) } finally { setSaving(false) }
   }
   useEffect(() => {
     get<{ plans: PlanRow[] }>('/v1/admin/plans').then((r) => setPlans(r.plans), (e: Error) => setError(e.message))
     get<{ addons: AddonRow[] }>('/v1/admin/addons').then((r) => setAddons(r.addons), (e: Error) => setAddonError(e.message))
     get<{ shops: Array<{ plan: string }> }>('/v1/admin/shops').then((r) => setCounts(r.shops.reduce<Record<string, number>>((a, s) => ({ ...a, [s.plan]: (a[s.plan] ?? 0) + 1 }), {})), () => undefined)
   }, [])
-  const save = async () => {
-    if (!editing) return
-    const price = Number(editing.price)
-    if (!Number.isInteger(price) || price < 0) return toast('Type the price in whole rupees.')
-    setSaving(true)
-    try {
-      const r = await put<{ plans: PlanRow[] }>(`/v1/admin/plans/${editing.key}`, { yearPrice: price })
-      setPlans(r.plans); setEditing(null); toast('Price saved.')
-    } catch (e) { toast(e instanceof Error ? e.message : 'Could not save.') } finally { setSaving(false) }
-  }
   return (
     <>
       <div className="head"><h1>Plans &amp; add-ons</h1>{isAdmin && <button type="button" className="btn p" onClick={openAdd}>+ New plan</button>}</div>
       {adding && (
         <Modal onClose={() => setAdding(false)}>
           <form className="stackv" onSubmit={(e) => { e.preventDefault(); void addPlan() }}>
-            <h2>New plan</h2>
+            <h2>{editKey ? 'Edit plan' : 'New plan'}</h2>
             <Field label="Plan name" id="np-name" error={nErr.name}><input id="np-name" value={nf.name} maxLength={40} autoFocus onChange={(e) => setNf({ ...nf, name: e.target.value })} aria-invalid={!!nErr.name} /></Field>
             <div className="row start">
               <Field label="Price per year (₹)" id="np-price" error={nErr.price} hint="Ticking an add-on adds its price for 12 months. You can still change the total."><input id="np-price" inputMode="numeric" value={nf.price} onChange={(e) => { setNf({ ...nf, price: e.target.value.replace(/\D/g, '').slice(0, 8) }); setNErr((x) => ({ ...x, price: undefined })) }} aria-invalid={!!nErr.price} /></Field>
@@ -147,7 +140,7 @@ export function Plans() {
             {nErr.server && <div className="err" role="alert">{nErr.server}</div>}
             <div className="row" style={{ justifyContent: 'flex-end' }}>
               <button type="button" className="btn" onClick={() => setAdding(false)}>Cancel</button>
-              <button type="submit" className="btn p" disabled={saving}>{saving ? 'Adding…' : 'Add plan'}</button>
+              <button type="submit" className="btn p" disabled={saving}>{saving ? 'Saving…' : editKey ? 'Save' : 'Add plan'}</button>
             </div>
           </form>
         </Modal>
@@ -157,19 +150,14 @@ export function Plans() {
           <div className="tw"><table><thead><tr><th>Plan</th><th className="r">Price / year</th><th className="r">Counters</th><th>Included</th><th className="r">Shops</th>{isAdmin && <th />}</tr></thead><tbody>
             {plans.map((p) => (
               <tr key={p.key}><td><b>{p.name}</b></td>
-                <td className="r num">{editing?.key === p.key
-                  ? <input aria-label={`${p.name} price per year`} type="text" inputMode="numeric" style={{ width: 110, textAlign: 'right' }} value={editing.price} autoFocus
-                      onChange={(e) => setEditing({ key: p.key, price: e.target.value.replace(/\D/g, '') })} onKeyDown={(e) => { if (e.key === 'Enter') void save(); if (e.key === 'Escape') setEditing(null) }} />
-                  : inr(p.yearPrice)}</td>
+                <td className="r num">{inr(p.yearPrice)}</td>
                 <td className="r num">{p.counters}</td><td>{p.includes.map(addonName).join(', ')}</td><td className="r num">{counts[p.key] ?? 0}</td>
-                {isAdmin && <td className="r">{editing?.key === p.key
-                  ? <><button type="button" className="btn sm p" disabled={saving} onClick={() => void save()}>Save</button> <button type="button" className="btn sm" onClick={() => setEditing(null)}>Cancel</button></>
-                  : <><button type="button" className="btn sm" onClick={() => setEditing({ key: p.key, price: String(p.yearPrice) })}>Change price</button>{' '}<button type="button" className="btn sm danger" onClick={() => { setRemoveErr(''); setRemovingPlan(p) }}>Delete</button></>}</td>}
+                {isAdmin && <td className="r"><button type="button" className="btn sm" onClick={() => openEdit(p)}>Edit</button>{' '}<button type="button" className="btn sm danger" onClick={() => { setRemoveErr(''); setRemovingPlan(p) }}>Delete</button></td>}
               </tr>
             ))}
           </tbody></table></div>
         )}
-        <p className="muted" style={{ margin: 0 }}>Prices are kept in the database. The dashboard’s yearly plan value uses them.{isAdmin ? '' : ' Only an Admin can change them.'}</p>
+        <p className="muted" style={{ margin: 0 }}>Plans are kept in the database. The dashboard’s yearly plan value uses the prices.{isAdmin ? '' : ' Only an Admin can change them.'}</p>
       </div>
       {removingPlan && (
         <Modal onClose={() => setRemovingPlan(null)}>
