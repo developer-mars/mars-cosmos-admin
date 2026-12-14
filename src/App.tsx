@@ -2,7 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { can } from './auth'
 import { Layout, NoAccess } from './components/Layout'
-import { Audit, Payments, Plans, Team } from './pages/Lists'
+import { Audit, Errors, Payments, Plans, Team } from './pages/Lists'
 import { Dashboard } from './pages/Dashboard'
 import { ForgotPassword } from './pages/ForgotPassword'
 import { Login } from './pages/Login'
@@ -32,6 +32,7 @@ export function App() {
         <Route path="payments" element={<Need p="payments"><Payments /></Need>} />
         <Route path="team" element={<Need p="team"><Team /></Need>} />
         <Route path="audit" element={<Need p="audit"><Audit /></Need>} />
+        <Route path="errors" element={<Need p="audit"><Errors /></Need>} />
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

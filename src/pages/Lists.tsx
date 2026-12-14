@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { del, get, post, put } from '../api'
 import { can, currentUser } from '../auth'
 import { Chip, Field, Modal, PasswordInput, Tabs, toast } from '../components/ui'
@@ -475,6 +475,45 @@ export function Team() {
 }
 
 interface AuditEntry { id: string; at: string; by: string; action: string; shop: string | null; details: string }
+
+interface AppError { code: string; shop: string; where: string; source: string; message: string; stack: string; version: string; count: number; firstAt: string; lastAt: string }
+
+/** Problems the desktop app wrote to its error log, sent by shops in the online mode: one row per shop and problem, with how many times. */
+export function Errors() {
+  const [q, setQ] = useState('')
+  const [rows, setRows] = useState<AppError[] | null>(null)
+  const [open, setOpen] = useState('')
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let live = true
+    const t = setTimeout(() => {
+      get<{ errors: AppError[] }>(`/v1/admin/errors?${new URLSearchParams(q.trim() ? { q: q.trim() } : {})}`).then((r) => { if (live) { setRows(r.errors); setError('') } }, (e: Error) => { if (live) setError(e.message) })
+    }, q ? 300 : 0)
+    return () => { live = false; clearTimeout(t) }
+  }, [q])
+  return (
+    <>
+      <div className="head"><h1>App errors</h1><div className="muted">Problems found by the desktop app. Only shops in the online mode send them; a shop in the offline mode sends a saved report.</div></div>
+      <div className="panel"><div className="f"><label htmlFor="eq">Search shop, error code or message</label><input id="eq" type="text" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        {error ? <div className="empty" role="alert">Could not load the errors: {error}</div>
+          : rows === null ? <div className="empty">Loading…</div>
+          : rows.length ? (
+            <div className="tw"><table><thead><tr><th>Last seen</th><th>Shop</th><th>Code</th><th>Where</th><th>Problem</th><th className="r">Times</th><th>Version</th></tr></thead><tbody>
+              {rows.map((e) => {
+                const key = e.shop + e.code + e.where
+                return (
+                  <Fragment key={key}>
+                    <tr onClick={() => setOpen(open === key ? '' : key)} style={{ cursor: 'pointer' }}><td>{dt(new Date(e.lastAt).getTime())}</td><td>{e.shop}</td><td className="mono">{e.code}</td><td>{e.where}</td><td>{e.message.split('\n')[0]}</td><td className="r num">{e.count}</td><td>{e.version}</td></tr>
+                    {open === key && <tr><td colSpan={7}><pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontSize: 12 }}>{`First seen ${dt(new Date(e.firstAt).getTime())} · ${e.source}\n\n${e.message}\n${e.stack}`}</pre></td></tr>}
+                  </Fragment>
+                )
+              })}
+            </tbody></table></div>
+          ) : <div className="empty">{q.trim() ? 'Nothing matches.' : 'No errors reported. That is good news.'}</div>}
+      </div>
+    </>
+  )
+}
 
 export function Audit() {
   const [q, setQ] = useState('')

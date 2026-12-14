@@ -18,6 +18,7 @@ const ICONS: Record<string, ReactNode> = {
   payments: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></>,
   team: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.3 2.4 3.6 5.2" /></>,
   audit: <><path d="M5 4h14v16H5z" /><path d="M9 9h6M9 13h6M9 17h3" /></>,
+  errors: <><path d="M12 3l10 18H2z" /><path d="M12 10v5M12 18h.01" /></>,
   settings: <><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1" /></>
 }
 const Icon = ({ k }: { k: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONS[k]}</svg>
@@ -25,7 +26,7 @@ const Icon = ({ k }: { k: string }) => <svg viewBox="0 0 24 24" fill="none" stro
 // [path, label, permission needed, short label for the narrow rail, icon]
 const MENU: Array<[string, string, string, string, string] | 'hr'> = [
   ['/', 'Dashboard', 'dashboard', 'Dashboard', 'dashboard'], ['/shops', 'Shops', 'shops', 'Shops', 'shops'], ['/onboard', 'Onboard a shop', 'onboard', 'Onboard', 'onboard'], ['/plans', 'Plans & add-ons', 'plans', 'Plans', 'plans'], 'hr',
-  ['/payments', 'Payments', 'payments', 'Payments', 'payments'], 'hr', ['/team', 'Team', 'team', 'Team', 'team'], ['/audit', 'Audit log', 'audit', 'Audit', 'audit'], 'hr', ['/settings', 'Settings', '', 'Settings', 'settings']
+  ['/payments', 'Payments', 'payments', 'Payments', 'payments'], 'hr', ['/team', 'Team', 'team', 'Team', 'team'], ['/audit', 'Audit log', 'audit', 'Audit', 'audit'], ['/errors', 'App errors', 'audit', 'Errors', 'errors'], 'hr', ['/settings', 'Settings', '', 'Settings', 'settings']
 ]
 
 /** The menu for this member: items their role cannot use are left out, and so are dividers that would end up empty or doubled. */
