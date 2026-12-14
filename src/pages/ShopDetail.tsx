@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError, get, post } from '../api'
+import { can } from '../auth'
 import { Chip, copyText, Modal, toast } from '../components/ui'
 import { ResumeDialog, SuspendDialog } from '../components/SuspendDialogs'
 import { ago, dOnly, dt, type Tone } from '../format'
@@ -57,6 +58,7 @@ export function ShopDetail() {
       <div className="head">
         <div><div className="muted"><Link to="/shops">Shops</Link></div><h1>{shop.name}</h1>
           <div className="row mid"><Chip tone={SHOP_TONE[shop.status]}>{SHOP_LABEL[shop.status]}</Chip><span className="muted">{shop.planName} plan{shop.expires ? ` · licence until ${day(shop.expires)}` : ''}</span></div></div>
+        {can('audit') && <Link className="btn" to={`/errors?shop=${shop.shopId}`}>View error log</Link>}
         {shop.canSuspend && (shop.status === 'Suspended'
           ? <button type="button" className="btn p" disabled={busy} onClick={() => setResuming(true)}>Switch shop on</button>
           : <button type="button" className="btn danger" disabled={busy} onClick={() => setSuspending(true)}>Suspend shop</button>)}

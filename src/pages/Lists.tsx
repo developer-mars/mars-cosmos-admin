@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { del, get, post, put } from '../api'
 import { can, currentUser } from '../auth'
 import { Chip, Field, Modal, PasswordInput, Tabs, toast } from '../components/ui'
@@ -476,40 +477,62 @@ export function Team() {
 
 interface AuditEntry { id: string; at: string; by: string; action: string; shop: string | null; details: string }
 
-interface AppError { code: string; shop: string; where: string; source: string; message: string; stack: string; version: string; count: number; firstAt: string; lastAt: string }
+interface AppError { id: string; shopId: string; shop: string; code: string; where: string; source: string; message: string; stack: string; version: string; at: string }
 
-/** Problems the desktop app wrote to its error log, sent by shops in the online mode: one row per shop and problem, with how many times. */
+/** The error log of the desktop app, sent by shops in the online mode: every entry, newest first. Pick a shop to see its whole log. */
 export function Errors() {
+  const [params, setParams] = useSearchParams()
+  const shop = params.get('shop') ?? ''
   const [q, setQ] = useState('')
+  const [shops, setShops] = useState<Array<{ shopId: string; name: string }>>([])
   const [rows, setRows] = useState<AppError[] | null>(null)
+  const [more, setMore] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [open, setOpen] = useState('')
   const [error, setError] = useState('')
+  const query = (before?: string) => `/v1/admin/errors?${new URLSearchParams({ ...(shop ? { shop } : {}), ...(q.trim() ? { q: q.trim() } : {}), ...(before ? { before } : {}) })}`
+  useEffect(() => { get<{ shops: Array<{ shopId: string; name: string }> }>('/v1/admin/shops').then((r) => setShops(r.shops), () => undefined) }, [])
+  // search as you type, after a short pause; an older answer never replaces a newer one
   useEffect(() => {
     let live = true
     const t = setTimeout(() => {
-      get<{ errors: AppError[] }>(`/v1/admin/errors?${new URLSearchParams(q.trim() ? { q: q.trim() } : {})}`).then((r) => { if (live) { setRows(r.errors); setError('') } }, (e: Error) => { if (live) setError(e.message) })
+      get<{ errors: AppError[]; more: boolean }>(query()).then((r) => { if (live) { setRows(r.errors); setMore(r.more); setError(''); setOpen('') } }, (e: Error) => { if (live) setError(e.message) })
     }, q ? 300 : 0)
     return () => { live = false; clearTimeout(t) }
-  }, [q])
+  }, [q, shop])
+  const loadMore = async () => {
+    if (!rows?.length) return
+    setLoadingMore(true)
+    try { const r = await get<{ errors: AppError[]; more: boolean }>(query(rows[rows.length - 1]!.at)); setRows([...rows, ...r.errors]); setMore(r.more) } catch (e) { toast(e instanceof Error ? e.message : 'Could not load more.') } finally { setLoadingMore(false) }
+  }
+  const name = shops.find((s) => s.shopId === shop)?.name
   return (
     <>
-      <div className="head"><h1>App errors</h1><div className="muted">Problems found by the desktop app. Only shops in the online mode send them; a shop in the offline mode sends a saved report.</div></div>
-      <div className="panel"><div className="f"><label htmlFor="eq">Search shop, error code or message</label><input id="eq" type="text" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      <div className="head"><div><h1>App errors{name ? ` · ${name}` : ''}</h1><div className="muted">Problems found by the desktop app. Only shops in the online mode send them; a shop in the offline mode sends a saved report. Kept 30 days.</div></div></div>
+      <div className="panel">
+        <div className="row">
+          <div className="f"><label htmlFor="es">Shop</label>
+            <select id="es" value={shop} onChange={(e) => setParams(e.target.value ? { shop: e.target.value } : {})}>
+              <option value="">All shops</option>
+              {shops.map((s) => <option key={s.shopId} value={s.shopId}>{s.name}</option>)}
+            </select></div>
+          <div className="f"><label htmlFor="eq">Search error code, place or message</label><input id="eq" type="text" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        </div>
         {error ? <div className="empty" role="alert">Could not load the errors: {error}</div>
           : rows === null ? <div className="empty">Loading…</div>
           : rows.length ? (
-            <div className="tw"><table><thead><tr><th>Last seen</th><th>Shop</th><th>Code</th><th>Where</th><th>Problem</th><th className="r">Times</th><th>Version</th></tr></thead><tbody>
-              {rows.map((e) => {
-                const key = e.shop + e.code + e.where
-                return (
-                  <Fragment key={key}>
-                    <tr onClick={() => setOpen(open === key ? '' : key)} style={{ cursor: 'pointer' }}><td>{dt(new Date(e.lastAt).getTime())}</td><td>{e.shop}</td><td className="mono">{e.code}</td><td>{e.where}</td><td>{e.message.split('\n')[0]}</td><td className="r num">{e.count}</td><td>{e.version}</td></tr>
-                    {open === key && <tr><td colSpan={7}><pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontSize: 12 }}>{`First seen ${dt(new Date(e.firstAt).getTime())} · ${e.source}\n\n${e.message}\n${e.stack}`}</pre></td></tr>}
+            <>
+              <div className="tw"><table><thead><tr><th>When</th>{!shop && <th>Shop</th>}<th>Code</th><th>Where</th><th>Problem</th><th>Version</th></tr></thead><tbody>
+                {rows.map((e) => (
+                  <Fragment key={e.id + e.shopId}>
+                    <tr onClick={() => setOpen(open === e.id ? '' : e.id)} style={{ cursor: 'pointer' }}><td>{dt(new Date(e.at).getTime())}</td>{!shop && <td>{e.shop}</td>}<td className="mono">{e.code}</td><td>{e.where}</td><td>{e.message.split('\n')[0]}</td><td>{e.version}</td></tr>
+                    {open === e.id && <tr><td colSpan={shop ? 5 : 6}><pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontSize: 12 }}>{`${e.source} · ${e.shop}\n\n${e.message}\n${e.stack}`}</pre></td></tr>}
                   </Fragment>
-                )
-              })}
-            </tbody></table></div>
-          ) : <div className="empty">{q.trim() ? 'Nothing matches.' : 'No errors reported. That is good news.'}</div>}
+                ))}
+              </tbody></table></div>
+              {more && <div className="mfoot" style={{ justifyContent: 'center' }}><button type="button" className="btn" disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? 'Loading…' : 'Show older'}</button></div>}
+            </>
+          ) : <div className="empty">{q.trim() ? 'Nothing matches.' : shop ? 'This shop has sent no errors.' : 'No errors reported. That is good news.'}</div>}
       </div>
     </>
   )
